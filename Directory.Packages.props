@@ -4,31 +4,29 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Stellaegis: the options and the guards; the rights of the caller, read at once; the accounts, the invitations and
-         the relay, for the mails.
-         ⚠ The previews of Messaging 5.1.0, Identity 9.4.0 and Issuer 5.8.0 are on no feed: they are packed from their
-         repositories, until the screens have proven them and they are published. README, § Building it. -->
+         the relay, for the mails. -->
     <PackageVersion Include="Stellaegis.Primitives.Hosting" Version="6.1.0" />
     <PackageVersion Include="Stellaegis.Access.AspNetCore" Version="6.2.0" />
-    <PackageVersion Include="Stellaegis.Identity" Version="9.4.0-preview.1" />
+    <PackageVersion Include="Stellaegis.Identity" Version="9.4.0" />
     <PackageVersion Include="Stellaegis.Registry" Version="7.1.2" />
-    <PackageVersion Include="Stellaegis.Messaging" Version="5.1.0-preview.1" />
+    <PackageVersion Include="Stellaegis.Messaging" Version="5.1.0" />
     <!-- The base the example host under samples/ composes, on both engines; the package references none of it. -->
     <PackageVersion Include="Stellaegis.Primitives.Data" Version="6.1.0" />
     <PackageVersion Include="Stellaegis.Primitives.AspNetCore" Version="6.1.0" />
-    <PackageVersion Include="Stellaegis.Identity.PostgreSQL" Version="9.4.0-preview.1" />
-    <PackageVersion Include="Stellaegis.Identity.SqlServer" Version="9.4.0-preview.1" />
-    <PackageVersion Include="Stellaegis.Identity.AspNetCore" Version="9.4.0-preview.1" />
-    <PackageVersion Include="Stellaegis.Identity.Server" Version="9.4.0-preview.1" />
-    <PackageVersion Include="Stellaegis.Issuer.PostgreSQL" Version="5.8.0-preview.1" />
-    <PackageVersion Include="Stellaegis.Issuer.SqlServer" Version="5.8.0-preview.1" />
-    <PackageVersion Include="Stellaegis.Issuer.Client" Version="5.8.0-preview.1" />
-    <PackageVersion Include="Stellaegis.Issuer.Server" Version="5.8.0-preview.1" />
+    <PackageVersion Include="Stellaegis.Identity.PostgreSQL" Version="9.4.0" />
+    <PackageVersion Include="Stellaegis.Identity.SqlServer" Version="9.4.0" />
+    <PackageVersion Include="Stellaegis.Identity.AspNetCore" Version="9.4.0" />
+    <PackageVersion Include="Stellaegis.Identity.Server" Version="9.4.0" />
+    <PackageVersion Include="Stellaegis.Issuer.PostgreSQL" Version="5.8.0" />
+    <PackageVersion Include="Stellaegis.Issuer.SqlServer" Version="5.8.0" />
+    <PackageVersion Include="Stellaegis.Issuer.Client" Version="5.8.0" />
+    <PackageVersion Include="Stellaegis.Issuer.Server" Version="5.8.0" />
     <PackageVersion Include="Stellaegis.Access.PostgreSQL" Version="6.2.0" />
     <PackageVersion Include="Stellaegis.Access.Client" Version="6.2.0" />
     <PackageVersion Include="Stellaegis.Access.SqlServer" Version="6.2.0" />
-    <PackageVersion Include="Stellaegis.Messaging.AspNetCore" Version="5.1.0-preview.1" />
-    <PackageVersion Include="Stellaegis.Messaging.MailKit" Version="5.1.0-preview.1" />
-    <PackageVersion Include="Stellaegis.Messaging.Secrets" Version="5.1.0-preview.1" />
+    <PackageVersion Include="Stellaegis.Messaging.AspNetCore" Version="5.1.0" />
+    <PackageVersion Include="Stellaegis.Messaging.MailKit" Version="5.1.0" />
+    <PackageVersion Include="Stellaegis.Messaging.Secrets" Version="5.1.0" />
     <PackageVersion Include="Stellaegis.Secrets.PostgreSQL" Version="5.1.0" />
     <PackageVersion Include="Stellaegis.Secrets.SqlServer" Version="5.1.0" />
     <PackageVersion Include="Stellaegis.Backplane.Client" Version="5.1.1" />

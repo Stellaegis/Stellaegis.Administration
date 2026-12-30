@@ -189,18 +189,6 @@ application into `src/Stellaegis.Administration/wwwroot`, which git ignores; eac
 In `ui/`, `npm run lint` checks the TypeScript and `npm test` what the screens decide: the colors, the state of an account
 and what applies to it, the relay to save.
 
-⚠ Until Stellaegis.Messaging 5.1.0, Stellaegis.Identity 9.4.0 and Stellaegis.Issuer 5.8.0 are on nuget.org, a preview of
-each is packed from its repository, cloned beside this one, into `_local/packages`, which git ignores and the restore is
-told of:
-
-```powershell
-dotnet pack ../messaging -c Release -p:Version=5.1.0-preview.1 -o _local/packages
-dotnet pack ../identity -c Release -p:Version=9.4.0-preview.1 -o _local/packages
-dotnet pack ../issuer -c Release -p:Version=5.8.0-preview.1 -o _local/packages
-$env:RestoreAdditionalProjectSources = "$PWD/_local/packages"
-dotnet build
-```
-
 TypeScript stays on 6.0 until `typescript-eslint` accepts 7.
 
 ## The example host
