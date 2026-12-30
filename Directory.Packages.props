@@ -3,25 +3,23 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Stellaegis: the options and the guards; the rights of the caller, read at once.
-         ⚠ The previews of Access 6.2.0 and Identity 9.3.0 are on no feed: they are packed from their repositories, until
-         the screens have proven them and they are published. README, § Building it. -->
+    <!-- Stellaegis: the options and the guards; the rights of the caller, read at once. -->
     <PackageVersion Include="Stellaegis.Primitives.Hosting" Version="6.1.0" />
-    <PackageVersion Include="Stellaegis.Access.AspNetCore" Version="6.2.0-preview.3" />
+    <PackageVersion Include="Stellaegis.Access.AspNetCore" Version="6.2.0" />
     <!-- The base the example host under samples/ composes, on both engines; the package references none of it. -->
     <PackageVersion Include="Stellaegis.Primitives.Data" Version="6.1.0" />
     <PackageVersion Include="Stellaegis.Primitives.AspNetCore" Version="6.1.0" />
-    <PackageVersion Include="Stellaegis.Identity.PostgreSQL" Version="9.3.0-preview.1" />
-    <PackageVersion Include="Stellaegis.Identity.SqlServer" Version="9.3.0-preview.1" />
-    <PackageVersion Include="Stellaegis.Identity.AspNetCore" Version="9.3.0-preview.1" />
-    <PackageVersion Include="Stellaegis.Identity.Server" Version="9.3.0-preview.1" />
+    <PackageVersion Include="Stellaegis.Identity.PostgreSQL" Version="9.3.0" />
+    <PackageVersion Include="Stellaegis.Identity.SqlServer" Version="9.3.0" />
+    <PackageVersion Include="Stellaegis.Identity.AspNetCore" Version="9.3.0" />
+    <PackageVersion Include="Stellaegis.Identity.Server" Version="9.3.0" />
     <PackageVersion Include="Stellaegis.Issuer.PostgreSQL" Version="5.7.0" />
     <PackageVersion Include="Stellaegis.Issuer.SqlServer" Version="5.7.0" />
     <PackageVersion Include="Stellaegis.Issuer.Client" Version="5.7.0" />
     <PackageVersion Include="Stellaegis.Issuer.Server" Version="5.7.0" />
-    <PackageVersion Include="Stellaegis.Access.PostgreSQL" Version="6.2.0-preview.3" />
-    <PackageVersion Include="Stellaegis.Access.Client" Version="6.2.0-preview.3" />
-    <PackageVersion Include="Stellaegis.Access.SqlServer" Version="6.2.0-preview.3" />
+    <PackageVersion Include="Stellaegis.Access.PostgreSQL" Version="6.2.0" />
+    <PackageVersion Include="Stellaegis.Access.Client" Version="6.2.0" />
+    <PackageVersion Include="Stellaegis.Access.SqlServer" Version="6.2.0" />
     <PackageVersion Include="Stellaegis.Backplane.Client" Version="5.1.1" />
     <PackageVersion Include="Stellaegis.Backplane.Server" Version="5.1.1" />
     <PackageVersion Include="Stellaegis.Registry.PostgreSQL" Version="7.1.2" />

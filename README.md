@@ -126,18 +126,6 @@ The example host plays both forms.
 application into `src/Stellaegis.Administration/wwwroot`, which git ignores; each step runs when its inputs changed.
 In `ui/`, `npm run lint` checks the TypeScript and `npm test` that the text stays readable whatever the accent.
 
-The previews of Stellaegis.Access 6.2.0 and Stellaegis.Identity 9.3.0 are on no feed yet. Until they are published, pack
-them from their repositories, cloned beside this one, into a folder of your choice, and name it as a source of the
-restore:
-
-```powershell
-$packages = "$HOME\stellaegis-previews"
-dotnet pack ../access -c Release -p:Version=6.2.0-preview.3 -o $packages
-dotnet pack ../identity -c Release -p:Version=9.3.0-preview.1 -o $packages
-$env:RestoreAdditionalProjectSources = $packages
-dotnet build
-```
-
 TypeScript stays on 6.0 until `typescript-eslint` accepts 7.
 
 ## The example host
