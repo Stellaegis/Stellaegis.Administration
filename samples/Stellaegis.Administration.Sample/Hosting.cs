@@ -35,7 +35,7 @@ public static class SampleRoles
     ];
 }
 
-// ── What the host brings to compose the four packages ────────────────────────
+// ── What the host brings to compose the packages ────────────────────────
 
 /// <summary>Reads the actor of a request from the claims of the token this host accepts.</summary>
 public static class Callers
@@ -104,61 +104,6 @@ public sealed class HttpRightsSink(HttpClient access) : IRightsSink
     {
         using var response = await access.DeleteAsync(path, cancellationToken);
         response.EnsureSuccessStatusCode();
-    }
-}
-
-/// <summary>
-/// The mailer of the example: what the pages ask to send goes to the log, where a developer reads the code or
-/// the link. A real host implements <see cref="IIdentityMailer"/> on its messaging, with its own wording.
-/// </summary>
-public sealed class LoggingMailer(ILogger<LoggingMailer> logger) : IIdentityMailer
-{
-    public Task SendVerificationCodeAsync(string email, string code, TimeSpan lifetime, CancellationToken cancellationToken = default)
-    {
-        logger.LogWarning("MAIL to {Email}: your verification code is {Code}, valid for {Lifetime}", email, code, lifetime);
-        return Task.CompletedTask;
-    }
-
-    public Task SendLoginCodeAsync(string email, string code, TimeSpan lifetime, CancellationToken cancellationToken = default)
-    {
-        logger.LogWarning("MAIL to {Email}: your login code is {Code}, valid for {Lifetime}", email, code, lifetime);
-        return Task.CompletedTask;
-    }
-
-    public Task SendPasswordResetLinkAsync(string email, Uri link, TimeSpan lifetime, CancellationToken cancellationToken = default)
-    {
-        logger.LogWarning("MAIL to {Email}: reset your password at {Link}, valid for {Lifetime}", email, link, lifetime);
-        return Task.CompletedTask;
-    }
-
-    public Task SendActivationLinkAsync(string email, Uri link, TimeSpan lifetime, CancellationToken cancellationToken = default)
-    {
-        logger.LogWarning("MAIL to {Email}: activate your account at {Link}, valid for {Lifetime}", email, link, lifetime);
-        return Task.CompletedTask;
-    }
-
-    public Task SendAccountAlreadyExistsAsync(string email, CancellationToken cancellationToken = default)
-    {
-        logger.LogWarning("MAIL to {Email}: someone tried to register this address, which has an account already", email);
-        return Task.CompletedTask;
-    }
-
-    public Task SendEmailChangedAsync(string previousEmail, string newEmail, Uri revertLink, TimeSpan lifetime, CancellationToken cancellationToken = default)
-    {
-        logger.LogWarning("MAIL to {Email}: your address became {NewEmail}; not you? undo it at {Link}, valid for {Lifetime}", previousEmail, newEmail, revertLink, lifetime);
-        return Task.CompletedTask;
-    }
-
-    public Task SendEmailChangeApprovalAsync(string previousEmail, string newEmail, Uri approvalLink, TimeSpan lifetime, CancellationToken cancellationToken = default)
-    {
-        logger.LogWarning("MAIL to {Email}: approve the change of your address to {NewEmail} at {Link}, valid for {Lifetime}", previousEmail, newEmail, approvalLink, lifetime);
-        return Task.CompletedTask;
-    }
-
-    public Task SendAccountLockedAsync(string email, DateTimeOffset until, CancellationToken cancellationToken = default)
-    {
-        logger.LogWarning("MAIL to {Email}: your account is locked after failed attempts, until {Until}", email, until);
-        return Task.CompletedTask;
     }
 }
 

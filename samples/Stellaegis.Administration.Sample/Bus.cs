@@ -8,6 +8,7 @@ using Stellaegis.Identity;
 using Stellaegis.Identity.AspNetCore;
 using Stellaegis.Issuer;
 using Stellaegis.Issuer.Client;
+using Stellaegis.Messaging.Secrets;
 using Stellaegis.Primitives;
 using Stellaegis.Registry;
 
@@ -15,12 +16,12 @@ namespace Stellaegis.Administration.Sample;
 
 /// <summary>
 /// The bus between the processes, or within the only one: what a process keeps in memory — the accounts blocked, the
-/// tokens revoked, the yes of Access — hears at once of what another wrote. What an event has the host write is not here
+/// tokens revoked, the relay of the mails, the yes of Access — hears at once of what another wrote. What an event has the host write is not here
 /// but in <see cref="SampleEventPublisher"/>, where the event is born, so that nothing written depends on the bus.
 /// </summary>
 public static class Bus
 {
-    /// <summary>The events of the four modules, each with its name on the wire, to every process.</summary>
+    /// <summary>The events of the modules, each with its name on the wire, to every process.</summary>
     public static void Declare(BackplaneBuilder events) => events
         .Register<UserRegisteredEvent>("identity.user_registered", _ => Recipient.All)
         .Register<UserProfileChangedEvent>("identity.user_profile_changed", _ => Recipient.All)
@@ -41,7 +42,8 @@ public static class Bus
         .Register<UserChangedEvent>("registry.user_changed", _ => Recipient.All)
         .Register<RoleChangedEvent>("registry.role_changed", _ => Recipient.All)
         .Register<MembershipChangedEvent>("registry.membership_changed", _ => Recipient.All)
-        .Register<RightsChangedEvent>("registry.rights_changed", _ => Recipient.All);
+        .Register<RightsChangedEvent>("registry.rights_changed", _ => Recipient.All)
+        .Register<MessagingConfigChangedEvent>("messaging.config_changed", _ => Recipient.All);
 
     /// <summary>Subscribes what this process keeps in memory to the events that change it.</summary>
     public static void Connect(IServiceProvider services)
@@ -52,6 +54,9 @@ public static class Bus
         bus.Subscribe<UserUnblockedEvent>((unblocked, _) => Do(() => accounts.Unblock(unblocked.UserUniqueId)));
         var tokens = services.GetRequiredService<RevokedTokens>();
         bus.Subscribe<TokenRevokedEvent>((revoked, _) => Do(() => tokens.Revoke(revoked.TokenId, revoked.ExpiresAt)));
+        // The relay set from the screens, through the routes: the authority sends its next mail by it.
+        var relays = services.GetRequiredService<IMessagingConfigCache>();
+        bus.Subscribe<MessagingConfigChangedEvent>((changed, _) => Do(() => relays.Invalidate(changed)));
 
         // With Access in the process, each decision reads its tables: there is no cache to tell.
         if (services.GetService<AccessDecisionCache>() is not { } decisions)

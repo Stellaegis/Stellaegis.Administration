@@ -43,8 +43,8 @@ export function App({ host, session, api, user }: { host: Host; session: Session
   }, [readRights]);
 
   const administration = useMemo<Administration | null>(
-    () => rights && { api, rights, sessionEnded: () => setEnded(true), rightsChanged: () => void readRights() },
-    [api, rights, readRights],
+    () => rights && { api, rights, email: user.profile.email, sessionEnded: () => setEnded(true), rightsChanged: () => void readRights() },
+    [api, rights, user, readRights],
   );
 
   const signOut = <Button onClick={() => void session.signOut()}>{texts.signOut}</Button>;

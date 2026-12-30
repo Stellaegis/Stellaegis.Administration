@@ -10,24 +10,26 @@ using Stellaegis.Issuer.SqlServer;
 using Stellaegis.Primitives.Data;
 using Stellaegis.Registry.PostgreSQL;
 using Stellaegis.Registry.SqlServer;
+using Stellaegis.Secrets.PostgreSQL;
+using Stellaegis.Secrets.SqlServer;
 
 namespace Stellaegis.Administration.Sample;
 
 /// <summary>
-/// The engine that holds the four schemas of the base, chosen by <c>Sample:Engine</c>: everything the example does that
-/// depends on it. A real host knows its engine and writes the four registrations of that one.
+/// The engine that holds the five schemas of the base, chosen by <c>Sample:Engine</c>: everything the example does that
+/// depends on it. A real host knows its engine and writes the registrations of that one.
 /// </summary>
 public abstract class Engine
 {
     /// <summary>The role the installation grants the rights of the application to.</summary>
     public abstract string ApplicationRole { get; }
 
-    /// <summary>The schemas of the four modules.</summary>
+    /// <summary>The schemas of the modules.</summary>
     public abstract IReadOnlyList<ModuleDatabase> Databases { get; }
 
     /// <summary>
-    /// Reads the engine, and hands its one connection string to the four modules, each under its own section
-    /// (<c>Stellaegis:Identity:PostgreSQL</c> and so on): the example holds them all in one database.
+    /// Reads the engine, and hands its one connection string to the modules, each under its own section
+    /// (<c>Stellaegis:Identity:PostgreSQL</c> and so on, <c>Stellaegis:Secrets</c> for the vault): the example holds them all in one database.
     /// </summary>
     public static Engine From(IConfigurationManager configuration)
     {
@@ -35,7 +37,8 @@ public abstract class Engine
         var application = Setting(configuration, $"Sample:{name}:ConnectionString");
         var installer = Setting(configuration, $"Sample:{name}:InstallerConnectionString");
         configuration.AddInMemoryCollection(new[] { "Identity", "Issuer", "Access", "Registry" }
-            .Select(module => KeyValuePair.Create($"Stellaegis:{module}:{name}:ConnectionString", (string?)application)));
+            .Select(module => KeyValuePair.Create($"Stellaegis:{module}:{name}:ConnectionString", (string?)application))
+            .Append(KeyValuePair.Create("Stellaegis:Secrets:ConnectionString", (string?)application)));
         return name switch
         {
             "PostgreSQL" => new PostgreSqlEngine(new(application), new(installer)),
@@ -44,7 +47,7 @@ public abstract class Engine
         };
     }
 
-    /// <summary>Registers the stores of the accounts, of the issuer and of the registry, and the services over them.</summary>
+    /// <summary>Registers the stores of the accounts, of the issuer, of the registry and of the vault, and the services over them.</summary>
     public abstract void AddBackbone(IServiceCollection services, IConfiguration configuration);
 
     /// <summary>Registers the stores of Access, and the decision over them.</summary>
@@ -84,12 +87,14 @@ internal sealed class PostgreSqlEngine(NpgsqlConnectionStringBuilder application
         Stellaegis.Issuer.PostgreSQL.IssuerDatabase.Value,
         Stellaegis.Access.PostgreSQL.AccessDatabase.Value,
         Stellaegis.Registry.PostgreSQL.RegistryDatabase.Value,
+        Stellaegis.Secrets.PostgreSQL.SecretsDatabase.Value,
     ];
 
     public override void AddBackbone(IServiceCollection services, IConfiguration configuration) => services
         .AddStellaegisIdentityPostgreSQL(configuration)
         .AddStellaegisIssuerPostgreSQL(configuration)
-        .AddStellaegisRegistryPostgreSQL(configuration);
+        .AddStellaegisRegistryPostgreSQL(configuration)
+        .AddDatabaseSecretsProvider(configuration);
 
     public override void AddAccess(IServiceCollection services, IConfiguration configuration) => services
         .AddStellaegisAccessPostgreSQL(configuration);
@@ -121,12 +126,14 @@ internal sealed class SqlServerEngine(SqlConnectionStringBuilder application, Sq
         Stellaegis.Issuer.SqlServer.IssuerDatabase.Value,
         Stellaegis.Access.SqlServer.AccessDatabase.Value,
         Stellaegis.Registry.SqlServer.RegistryDatabase.Value,
+        Stellaegis.Secrets.SqlServer.SecretsDatabase.Value,
     ];
 
     public override void AddBackbone(IServiceCollection services, IConfiguration configuration) => services
         .AddStellaegisIdentitySqlServer(configuration)
         .AddStellaegisIssuerSqlServer(configuration)
-        .AddStellaegisRegistrySqlServer(configuration);
+        .AddStellaegisRegistrySqlServer(configuration)
+        .AddSqlServerSecretsProvider(configuration);
 
     public override void AddAccess(IServiceCollection services, IConfiguration configuration) => services
         .AddStellaegisAccessSqlServer(configuration);

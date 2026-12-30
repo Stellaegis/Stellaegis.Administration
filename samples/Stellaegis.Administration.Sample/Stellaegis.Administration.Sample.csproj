@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Stellaegis.Administration\Stellaegis.Administration.csproj" />
+    <ProjectReference Include="..\..\src\Stellaegis.Administration.Mails\Stellaegis.Administration.Mails.csproj" />
     <PackageReference Include="Stellaegis.Primitives.Data" />
     <PackageReference Include="Stellaegis.Primitives.AspNetCore" />
     <PackageReference Include="Stellaegis.Identity.PostgreSQL" />
@@ -31,6 +32,11 @@
     <PackageReference Include="Stellaegis.Registry.SqlServer" />
     <PackageReference Include="Stellaegis.Registry.AspNetCore" />
     <PackageReference Include="Stellaegis.Registry.Identity" />
+    <PackageReference Include="Stellaegis.Messaging.AspNetCore" />
+    <PackageReference Include="Stellaegis.Messaging.MailKit" />
+    <PackageReference Include="Stellaegis.Messaging.Secrets" />
+    <PackageReference Include="Stellaegis.Secrets.PostgreSQL" />
+    <PackageReference Include="Stellaegis.Secrets.SqlServer" />
   </ItemGroup>
 
 </Project>

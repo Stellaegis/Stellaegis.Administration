@@ -5,6 +5,8 @@ import type { Api, Rights } from './api';
 export type Administration = {
   api: Api;
   rights: Rights;
+  /** The address of the person signed in, when the issuer gave it. */
+  email: string | undefined;
   /** The issuer no longer renews the session: says so over the screen, which stays. */
   sessionEnded: () => void;
   /** A route refused what the menu offered: the rights are read again. */

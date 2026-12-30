@@ -10,6 +10,7 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <ProjectReference Include="..\..\src\Stellaegis.Administration.Mails\Stellaegis.Administration.Mails.csproj" />
     <ProjectReference Include="..\..\src\Stellaegis.Administration\Stellaegis.Administration.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Using Include="Xunit" />

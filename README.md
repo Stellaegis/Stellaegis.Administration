@@ -3,11 +3,13 @@
 The administration screens of an application built on the Stellaegis base — its accounts, compartments, roles and
 permissions —, a React application compiled into a package the host mounts.
 
-> Nothing is released yet. The first screen is written: the people, listed, searched and read. What is done to them, and
-> the other screens, follow.
+> Nothing is released yet. Two screens are written: the people, listed, searched and read, and the relay the mails leave
+> by. What is done to a person, and the other screens, follow.
 
-The screens call the administration routes of Stellaegis.Identity, Stellaegis.Issuer and Stellaegis.Registry with a
-token of the host's own issuer, and Stellaegis.Access decides every call.
+The screens call the administration routes of Stellaegis.Identity, Stellaegis.Issuer, Stellaegis.Registry and
+Stellaegis.Messaging with a token of the host's own issuer, and Stellaegis.Access decides every call.
+
+A second package, `Stellaegis.Administration.Mails`, writes and sends the mails of the accounts and of the invitations.
 
 ## Mounting it
 
@@ -69,10 +71,42 @@ The menu names the screens the person may open, and no other; the address of ano
 | Screen | Opens with | Shows |
 | --- | --- | --- |
 | `people` | `users.read` | The accounts, 50 at a time, found by the beginning of any word of their name or e-mail, whatever the accents. The record of a person: their account, and the roles they hold on the platform (`operators.read`) and in the application (`memberships.read`), by the titles `roles.read` gives |
+| `mail` | `messaging.read` | The relay the platform sends its mails by: its server, its account, the sender. With `messaging.write`, it is set, removed, and tried by a message whose answer from the server is shown as it is. A relay deployed with the host is shown and tried, not changed |
+
+A password or a certificate is written and never read: the screen only knows that one is stored. It is asked for again when
+the server, the port or the encryption changes, so that it is not sent to a server it was not given for. The screen needs
+`MapMessagingAdminEndpoints` of Stellaegis.Messaging.AspNetCore, on the host of the routes.
 
 The address holds what is shown — the search, the page, the record that is open —: a link sent to somebody with the same
 rights opens the same screen. The search, the order and the pages are those of the routes: nothing is filtered in the
 browser, which never holds more than one page.
+
+## The mails
+
+`Stellaegis.Administration.Mails` answers the two ports the modules leave to the host, `IIdentityMailer` and
+`IInvitationSender`: a code to check an address or to sign in, the links that activate an account, choose a new password,
+approve or undo a change of address, the notices of an address already registered and of an account locked, and the
+invitation. Each is in French and in English, as text and as HTML.
+
+```csharp
+builder.Services.AddStellaegisEmail(builder.Configuration);
+builder.Services.AddStellaegisMailKitTransport();                           // Stellaegis.Messaging.MailKit
+builder.Services.AddStellaegisEmailVaultConfiguration(builder.Configuration);   // the relay kept in the vault, …
+builder.Services.AddStellaegisMessagingConfigStore(builder.Configuration);      // … and set from the screen
+builder.Services.AddStellaegisAdministrationMails(builder.Configuration);   // Stellaegis:Administration:Mails
+```
+
+| Option | Default | |
+| --- | --- | --- |
+| `ApplicationName` | required | The name the mails speak of, in their subject and their text |
+| `AccentColor` | `#2f5f8f` | The color of the button, as `#rrggbb` |
+| `DefaultCulture` | `en` | The language, when neither the account nor the request says one of the two |
+
+- **The relay is that of the platform**: the frame of the host declares a shared space, and the mails are sent under it.
+- **Without a relay, the mails go to the log**, their links and codes included.
+- **Other words**: a port the host registers itself before the call is kept, one by one or both.
+- **Several processes**: the one that serves the issuer sends mails too. It hears of a relay changed through the bus, by
+  `MessagingConfigChangedEvent`, or takes it once its cache runs out. The example host wires it.
 
 ## Signing in
 
@@ -124,7 +158,17 @@ The example host plays both forms.
 
 .NET 10 and Node 22.22 or later. `dotnet build` installs the packages of `ui/` from its lock file and compiles the
 application into `src/Stellaegis.Administration/wwwroot`, which git ignores; each step runs when its inputs changed.
-In `ui/`, `npm run lint` checks the TypeScript and `npm test` that the text stays readable whatever the accent.
+In `ui/`, `npm run lint` checks the TypeScript and `npm test` what the screens decide: the colors, the state of an account,
+the relay to save.
+
+⚠ Until Stellaegis.Messaging 5.1.0 is on nuget.org, a preview of it is packed from its repository, cloned beside this one,
+into `_local/packages`, which git ignores and the restore is told of:
+
+```powershell
+dotnet pack ../messaging -c Release -p:Version=5.1.0-preview.1 -o _local/packages
+$env:RestoreAdditionalProjectSources = "$PWD/_local/packages"
+dotnet build
+```
 
 TypeScript stays on 6.0 until `typescript-eslint` accepts 7.
 

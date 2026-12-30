@@ -18,6 +18,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   host or over HTTP, and whether the application has several compartments.
 - **The people**: the accounts searched and read a page at a time, and the record of one, with their roles. It needs
   Stellaegis.Identity 9.3.0.
+- **The sending of mails**: the relay of the platform set, removed and tried from a screen, with the answer of the server.
+  It needs Stellaegis.Messaging 5.1.0.
+- **`Stellaegis.Administration.Mails`**, a package of its own: the eight mails of the accounts and the invitation, in French
+  and in English, sent through Stellaegis.Messaging by the relay of the platform.
 - **The shell**: a menu of the screens the person may open, light and dark themes, French and English, from a phone to a
   desk. The host gives its name, its logo, its favicon, an accent color and a stylesheet: `ApplicationName`, `LogoPath`,
   `FaviconPath`, `AccentColor`, `StylesheetPath`.

@@ -1,12 +1,12 @@
 # The example host
 
-`Stellaegis.Administration.Sample` composes the whole base — accounts, issuer, access, registry — with the administration
+`Stellaegis.Administration.Sample` composes the whole base — accounts, issuer, access, registry, mails — with the administration
 screens over it, in one process on port 7141, or in five behind a proxy. One compartment, the company `acme`, and the
 shared space the platform is administered from. The rest of the base comes from NuGet.
 
 ## The engine
 
-`Sample:Engine` chooses the engine that holds the four schemas, `PostgreSQL` unless changed, or `SqlServer`. Each has two
+`Sample:Engine` chooses the engine that holds the five schemas, `PostgreSQL` unless changed, or `SqlServer`. Each has two
 connection strings under `Sample:{Engine}`: the application's, and the installer's, which creates the database. As they
 are written, PostgreSQL is reached at `127.0.0.1` as `postgres` without a password, and SQL Server at `localhost` under
 integrated security. Another instance is named outside the repository:
@@ -29,7 +29,8 @@ dotnet run
 ```
 
 The installation prints the activation link of the first administrator, to open once the application runs. Run again, it
-changes nothing. The screens are at `https://localhost:7141/admin`; the mails are written to the log.
+changes nothing. The screens are at `https://localhost:7141/admin`. The mails are written to the log until a relay is set, in
+"E-mail sending"; its password is then encrypted in the vault, under the key at `Stellaegis:Secrets:Keys`.
 
 The shared space requires a second factor: at the first sign-in, the screens send to the account page that enables it,
 with an authenticator application.
@@ -66,11 +67,12 @@ caddy run
 ```
 
 The screens are at `https://admin.example.test/admin` in both. The authority and the routes share the schemas of the
-accounts, of the issuer and of the registry; Access alone holds its own, and the two others reach it with a client the
-installation declares.
+accounts, of the issuer, of the registry and of the vault, and both send mails; Access alone holds its own, and the two
+others reach it with a client the installation declares.
 
 The bus, `Stellaegis.Backplane`, tells every process what another wrote: an account blocked, a token revoked, a right
-withdrawn are refused everywhere at once, where each process would otherwise keep what it knows until it next reads or its
-cache runs out. The authority, the routes and Access join it as they start, and stop after a minute without it; the
-authority listens first, since the token they join with comes from it. Only what a process holds in memory hangs on the bus:
-what an event has the example write is written where the event is born.
+withdrawn are refused everywhere at once, a relay changed is taken for the next mail, where each process would otherwise
+keep what it knows until it next reads or its cache runs out. The authority, the routes and Access join it as they
+start, and stop after a minute without it; the authority listens first, since the token they join with comes from it.
+Only what a process holds in memory hangs on the bus: what an event has the example write is written where the event is
+born.

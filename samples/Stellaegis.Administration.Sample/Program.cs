@@ -1,4 +1,4 @@
-// The example host of Stellaegis.Administration: the base of the family — accounts, issuer, access, registry — with the
+// The example host of Stellaegis.Administration: the base of the family — accounts, issuer, access, registry, mails — with the
 // administration screens over it, on PostgreSQL or on SQL Server, in one process or in five (Topology.cs). One
 // compartment, the company, and the shared space the platform is administered from. samples/README.md says how to play it.
 //
@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Stellaegis.Access.AspNetCore;
 using Stellaegis.Access.Client;
 using Stellaegis.Administration;
+using Stellaegis.Administration.Mails;
 using Stellaegis.Administration.Sample;
 using Stellaegis.Backplane;
 using Stellaegis.Backplane.Client;
@@ -21,6 +22,10 @@ using Stellaegis.Identity.Server;
 using Stellaegis.Issuer;
 using Stellaegis.Issuer.Client;
 using Stellaegis.Issuer.Server;
+using Stellaegis.Messaging;
+using Stellaegis.Messaging.AspNetCore;
+using Stellaegis.Messaging.MailKit;
+using Stellaegis.Messaging.Secrets;
 using Stellaegis.Primitives;
 using Stellaegis.Primitives.AspNetCore;
 using Stellaegis.Primitives.Data;
@@ -57,7 +62,16 @@ if (!installs && (backbone || access))
 }
 
 if (backbone)
+{
     engine.AddBackbone(builder.Services, builder.Configuration);
+    // The mails of the accounts and of the invitations, by the relay set from the screens and kept in the vault. Until one is
+    // set, they go to the log. The outbox is in memory: a mail waiting for a second attempt does not outlive the process.
+    builder.Services.AddStellaegisEmail(builder.Configuration);
+    builder.Services.AddStellaegisMailKitTransport();
+    builder.Services.AddStellaegisEmailVaultConfiguration(builder.Configuration);
+    builder.Services.AddStellaegisMessagingConfigStore(builder.Configuration);
+    builder.Services.AddStellaegisAdministrationMails(builder.Configuration);
+}
 if (access)
     engine.AddAccess(builder.Services, builder.Configuration);
 
@@ -95,7 +109,6 @@ if (backbone)
     builder.Services.AddStellaegisIdentityAdmission(builder.Configuration);
     builder.Services.AddStellaegisIssuerAdmission(builder.Configuration);
     builder.Services.AddStellaegisRegistryIdentity();
-    builder.Services.AddSingleton<IIdentityMailer, LoggingMailer>();
     builder.Services.AddSingleton<IEventPublisher>(services => ActivatorUtilities.CreateInstance<SampleEventPublisher>(services, (IEventPublisher)services.GetRequiredService<IEventBus>()));
 }
 
@@ -172,6 +185,7 @@ if (parts.HasFlag(Parts.Routes))
     administration.MapIdentityAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
     administration.MapIssuerAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
     administration.MapRegistryAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
+    administration.MapMessagingAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
     administration.MapAdministrationEndpoints();   // /api/admin/me
 }
 

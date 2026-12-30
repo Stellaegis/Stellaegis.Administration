@@ -37,10 +37,27 @@ export class Api {
   }
 
   async get<T>(path: string, signal?: AbortSignal): Promise<T> {
-    let response = await this.send(path, await this.session.token(), signal);
+    return (await (await this.call('GET', path, undefined, signal)).json()) as T;
+  }
+
+  async post<T>(path: string, body: unknown): Promise<T> {
+    return (await (await this.call('POST', path, body)).json()) as T;
+  }
+
+  async put(path: string, body: unknown): Promise<void> {
+    await this.call('PUT', path, body);
+  }
+
+  async delete(path: string): Promise<void> {
+    await this.call('DELETE', path);
+  }
+
+  private async call(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+    const request: RequestInit = { method, body: body === undefined ? undefined : JSON.stringify(body), signal };
+    let response = await this.send(path, await this.session.token(), request);
     // Refused before its end: revoked, or the clocks disagree. Renewed once; a second refusal is an answer.
     if (response.status === 401) {
-      response = await this.send(path, await this.session.token({ renewed: true }), signal);
+      response = await this.send(path, await this.session.token({ renewed: true }), request);
     }
     if (response.status === 401) {
       throw new SessionEnded('The routes refuse a token just renewed.');
@@ -48,12 +65,16 @@ export class Api {
     if (!response.ok) {
       throw await refusalOf(response);
     }
-    return (await response.json()) as T;
+    return response;
   }
 
-  private send(path: string, token: string, signal?: AbortSignal): Promise<Response> {
+  private send(path: string, token: string, request: RequestInit): Promise<Response> {
     // No cookie: the token alone says who calls.
-    return fetch(this.base + path, { credentials: 'omit', headers: { Authorization: `Bearer ${token}` }, signal });
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+    if (request.body) {
+      headers['Content-Type'] = 'application/json';
+    }
+    return fetch(this.base + path, { ...request, credentials: 'omit', headers });
   }
 }
 

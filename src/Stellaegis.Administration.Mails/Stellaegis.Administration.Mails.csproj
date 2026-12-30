@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Stellaegis.Administration.Mails</RootNamespace>
+    <PackageId>Stellaegis.Administration.Mails</PackageId>
+    <Description>The mails of an application built on the Stellaegis base, in French and in English: the eight of its accounts and the invitation, sent through Stellaegis.Messaging by the relay of the platform.</Description>
+    <PackageTags>stellaegis;accounts;invitation;email;messaging</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Stellaegis.Primitives.Hosting" />
+    <PackageReference Include="Stellaegis.Identity" />
+    <PackageReference Include="Stellaegis.Registry" />
+    <PackageReference Include="Stellaegis.Messaging" />
+    <InternalsVisibleTo Include="Stellaegis.Administration.Tests" />
+  </ItemGroup>
+
+</Project>
