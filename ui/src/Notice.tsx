@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 const useStyles = makeStyles({
   page: { minHeight: '100dvh', boxSizing: 'border-box', display: 'flex', alignItems: 'center', padding: tokens.spacingHorizontalL },
+  screen: { padding: tokens.spacingHorizontalXL },
   root: {
     display: 'flex',
     flexDirection: 'column',
@@ -38,5 +39,15 @@ export function NoticePage(props: NoticeProps) {
     <main className={styles.page}>
       <Notice {...props} />
     </main>
+  );
+}
+
+/** A notice in the place of a screen. */
+export function NoticeScreen(props: NoticeProps) {
+  const styles = useStyles();
+  return (
+    <div className={styles.screen}>
+      <Notice {...props} />
+    </div>
   );
 }

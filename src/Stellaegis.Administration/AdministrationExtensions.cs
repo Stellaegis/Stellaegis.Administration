@@ -75,8 +75,9 @@ public static class AdministrationEndpointRouteBuilderExtensions
 
     /// <summary>
     /// Maps the one route the screens add to those of the modules, <c>GET me</c>: what the caller may do on the platform,
-    /// for a menu to offer nothing they do not hold. It asks an authenticated caller and no operation: a person who holds
-    /// nothing gets two empty lists. A courtesy — every route decides again.
+    /// for a menu to offer nothing they do not hold, and whether the application has several compartments, for the screens
+    /// to say nothing of them when it has one. It asks an authenticated caller and no operation: a person who holds nothing
+    /// gets two empty lists. A courtesy — every route decides again.
     /// </summary>
     /// <exception cref="InvalidOperationException">This host can read no right: it holds Access neither in process nor over HTTP.</exception>
     public static IEndpointConventionBuilder MapAdministrationEndpoints(this IEndpointRouteBuilder endpoints)
@@ -85,12 +86,19 @@ public static class AdministrationEndpointRouteBuilderExtensions
         if (endpoints.ServiceProvider.GetRequiredService<IServiceProviderIsService>().IsService(typeof(IAccessRights)) is false)
             throw new InvalidOperationException("GET me reads the rights of the caller, and this host has no Access: register Stellaegis.Access.PostgreSQL or .SqlServer to hold it, or Stellaegis.Access.Client to ask it.");
 
-        return endpoints.MapGet("/me", (HttpContext http, CancellationToken cancellationToken) =>
+        return endpoints.MapGet("/me", async (HttpContext http, ApplicationFrame frame, CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";
-            return http.ReadAccessRightsAsync(cancellationToken);
+            var rights = await http.ReadAccessRightsAsync(cancellationToken);
+            return new AdministrationRights(rights.Allowed, rights.AwaitingSecondFactor, frame.Compartments == CompartmentCount.Many);
         }).RequireAuthorization();
     }
 
     private static readonly string[] Read = [HttpMethods.Get, HttpMethods.Head];
 }
+
+/// <summary>What <c>GET me</c> answers: what the caller may do on the platform, and what the screens have to know of the application.</summary>
+/// <param name="Allowed">The operations a route would allow to this session, as <c>target.name</c>.</param>
+/// <param name="AwaitingSecondFactor">Those held, and refused to this session until it proves a second factor.</param>
+/// <param name="ManyCompartments">Whether the application has several compartments.</param>
+internal sealed record AdministrationRights(IReadOnlyList<string> Allowed, IReadOnlyList<string> AwaitingSecondFactor, bool ManyCompartments);

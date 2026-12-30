@@ -26,7 +26,9 @@ import type { User } from 'oidc-client-ts';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useHref, useLinkClickHandler, useLocation } from 'react-router';
 import { useAppearance, type Mode } from './Appearance';
+import { Boundary } from './Boundary';
 import type { Host } from './host';
+import { NoticeScreen } from './Notice';
 import type { Screen } from './screens';
 import type { Session } from './session';
 import { useTexts } from './texts';
@@ -69,11 +71,9 @@ const useStyles = makeStyles({
     flexGrow: 1,
     minWidth: 0,
     overflowY: 'auto',
-    padding: tokens.spacingHorizontalXXL,
     backgroundColor: tokens.colorNeutralBackground2,
     outlineStyle: 'none',
   },
-  mainNarrow: { padding: tokens.spacingHorizontalL },
 });
 
 type ShellProps = {
@@ -158,8 +158,17 @@ export function Shell({ host, session, user, screens, children }: ShellProps) {
             <NavDrawerBody className={styles.menuBody}>{entries}</NavDrawerBody>
           </NavDrawer>
         )}
-        <main ref={main} tabIndex={-1} className={mergeClasses(styles.main, narrow && styles.mainNarrow)}>
-          {children}
+        <main ref={main} tabIndex={-1} className={styles.main}>
+          <Boundary
+            key={segment}
+            fallback={
+              <NoticeScreen title={texts.brokenTitle} body={texts.brokenBody}>
+                <Button appearance="primary" onClick={() => window.location.reload()}>{texts.reload}</Button>
+              </NoticeScreen>
+            }
+          >
+            {children}
+          </Boundary>
         </main>
       </div>
     </div>

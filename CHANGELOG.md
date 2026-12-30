@@ -15,7 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   session without the second factor the platform requires, a person without rights and a session that has ended are each
   told so.
 - `MapAdministrationEndpoints`: `GET me`, what the caller may do on the platform, read from Access in the process of the
-  host or over HTTP.
+  host or over HTTP, and whether the application has several compartments.
+- **The people**: the accounts searched and read a page at a time, and the record of one, with their roles. It needs
+  Stellaegis.Identity 9.3.0.
 - **The shell**: a menu of the screens the person may open, light and dark themes, French and English, from a phone to a
   desk. The host gives its name, its logo, its favicon, an accent color and a stylesheet: `ApplicationName`, `LogoPath`,
   `FaviconPath`, `AccentColor`, `StylesheetPath`.

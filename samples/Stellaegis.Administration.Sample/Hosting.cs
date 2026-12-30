@@ -28,7 +28,7 @@ public static class SampleRoles
 
     public static IReadOnlyList<RoleDeclaration> Declarations(IEnumerable<ModuleDeclaration> modules) =>
     [
-        new(RegistryRoles.Owner, RoleScope.Compartment, RoleCategory.Administration, "Propriétaire du compartiment", []),
+        new(RegistryRoles.Owner, RoleScope.Compartment, RoleCategory.Administration, "Propriétaire", []),
         new(SuperAdmin, RoleScope.Platform, RoleCategory.Administration, "Super-administrateur",
             modules.SelectMany(module => module.Operations).DistinctBy(operation => operation.Identity, StringComparer.Ordinal).ToList(),
             AssignableRoles.Every(CompartmentRoleSelector.All, allPlatform: true)),

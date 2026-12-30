@@ -6,15 +6,20 @@ export type Rights = {
   allowed: string[];
   /** Held, and refused to this session until it proves a second factor. */
   awaitingSecondFactor: string[];
+  /** Whether the application has several compartments: with one, no screen speaks of them. */
+  manyCompartments: boolean;
 };
 
 /** A refusal of a route, in its own words when it gave some (RFC 9457). */
 export class ApiError extends Error {
   readonly status: number;
+  /** What was refused, in a word that does not change: `Search.Invalid`. */
+  readonly code: string | undefined;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -31,32 +36,32 @@ export class Api {
     return this.get<Rights>('/me');
   }
 
-  private async get<T>(path: string): Promise<T> {
-    let response = await this.send(path, await this.session.token());
+  async get<T>(path: string, signal?: AbortSignal): Promise<T> {
+    let response = await this.send(path, await this.session.token(), signal);
     // Refused before its end: revoked, or the clocks disagree. Renewed once; a second refusal is an answer.
     if (response.status === 401) {
-      response = await this.send(path, await this.session.token({ renewed: true }));
+      response = await this.send(path, await this.session.token({ renewed: true }), signal);
     }
     if (response.status === 401) {
       throw new SessionEnded('The routes refuse a token just renewed.');
     }
     if (!response.ok) {
-      throw new ApiError(response.status, await messageOf(response));
+      throw await refusalOf(response);
     }
     return (await response.json()) as T;
   }
 
-  private send(path: string, token: string): Promise<Response> {
+  private send(path: string, token: string, signal?: AbortSignal): Promise<Response> {
     // No cookie: the token alone says who calls.
-    return fetch(this.base + path, { credentials: 'omit', headers: { Authorization: `Bearer ${token}` } });
+    return fetch(this.base + path, { credentials: 'omit', headers: { Authorization: `Bearer ${token}` }, signal });
   }
 }
 
-async function messageOf(response: Response): Promise<string> {
+async function refusalOf(response: Response): Promise<ApiError> {
   try {
-    const problem = (await response.json()) as { title?: string; detail?: string };
-    return problem.detail || problem.title || `HTTP ${response.status}`;
+    const { title, detail, code } = (await response.json()) as { title?: string; detail?: string; code?: string };
+    return new ApiError(response.status, detail || title || `HTTP ${response.status}`, code);
   } catch {
-    return `HTTP ${response.status}`;
+    return new ApiError(response.status, `HTTP ${response.status}`);
   }
 }

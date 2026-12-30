@@ -1,10 +1,11 @@
 import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Spinner } from '@fluentui/react-components';
 import type { User } from 'oidc-client-ts';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
+import { AdministrationContext, type Administration } from './administration';
 import type { Api, Rights } from './api';
 import type { Host } from './host';
-import { Notice, NoticePage } from './Notice';
+import { NoticePage, NoticeScreen } from './Notice';
 import { accessTo, screens } from './screens';
 import { SessionEnded, type Session } from './session';
 import { Shell } from './Shell';
@@ -41,6 +42,11 @@ export function App({ host, session, api, user }: { host: Host; session: Session
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [readRights]);
 
+  const administration = useMemo<Administration | null>(
+    () => rights && { api, rights, sessionEnded: () => setEnded(true), rightsChanged: () => void readRights() },
+    [api, rights, readRights],
+  );
+
   const signOut = <Button onClick={() => void session.signOut()}>{texts.signOut}</Button>;
   const proveSecondFactor = (
     <>
@@ -66,32 +72,34 @@ export function App({ host, session, api, user }: { host: Host; session: Session
     const [first] = open;
     if (first) {
       page = (
-        <BrowserRouter basename={host.basePath}>
-          <Shell host={host} session={session} user={user} screens={open}>
-            <Routes>
-              <Route index element={<Navigate to={first.path} replace />} />
-              {screens.map((screen) => {
-                const access = accessTo(screen, rights);
-                return (
-                  <Route
-                    key={screen.path}
-                    path={`${screen.path}/*`}
-                    element={
-                      access === 'allowed' ? (
-                        screen.content
-                      ) : access === 'awaitingSecondFactor' ? (
-                        <Notice title={texts.secondFactorTitle} body={texts.secondFactorBody}>{proveSecondFactor}</Notice>
-                      ) : (
-                        <Notice title={texts.noScreenAccessTitle} body={texts.noScreenAccessBody} />
-                      )
-                    }
-                  />
-                );
-              })}
-              <Route path="*" element={<Notice title={texts.notFoundTitle} body={texts.notFoundBody}><Link to="/">{texts.backToStart}</Link></Notice>} />
-            </Routes>
-          </Shell>
-        </BrowserRouter>
+        <AdministrationContext value={administration}>
+          <BrowserRouter basename={host.basePath}>
+            <Shell host={host} session={session} user={user} screens={open}>
+              <Routes>
+                <Route index element={<Navigate to={first.path} replace />} />
+                {screens.map((screen) => {
+                  const access = accessTo(screen, rights);
+                  return (
+                    <Route
+                      key={screen.path}
+                      path={`${screen.path}/*`}
+                      element={
+                        access === 'allowed' ? (
+                          screen.content
+                        ) : access === 'awaitingSecondFactor' ? (
+                          <NoticeScreen title={texts.secondFactorTitle} body={texts.secondFactorBody}>{proveSecondFactor}</NoticeScreen>
+                        ) : (
+                          <NoticeScreen title={texts.noScreenAccessTitle} body={texts.noScreenAccessBody} />
+                        )
+                      }
+                    />
+                  );
+                })}
+                <Route path="*" element={<NoticeScreen title={texts.notFoundTitle} body={texts.notFoundBody}><Link to="/">{texts.backToStart}</Link></NoticeScreen>} />
+              </Routes>
+            </Shell>
+          </BrowserRouter>
+        </AdministrationContext>
       );
     } else if (screens.some((screen) => accessTo(screen, rights) === 'awaitingSecondFactor')) {
       page = (

@@ -67,6 +67,18 @@ public sealed class RightsTests
         Assert.True(response.Headers.CacheControl!.NoStore);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_screens_are_told_whether_there_are_several_compartments(bool many)
+    {
+        await using var app = await StartAsync(frame: many ? ApplicationFrame.ManyCompartments().WithSharedSpace() : null);
+
+        var told = JsonDocument.Parse(await (await SendAsync(app, "jane")).Content.ReadAsStringAsync(Ct)).RootElement;
+
+        Assert.Equal(many, told.GetProperty("manyCompartments").GetBoolean());
+    }
+
     [Fact]
     public async Task A_host_without_the_other_modules_serves_the_route()
     {
@@ -85,11 +97,11 @@ public sealed class RightsTests
         Assert.Contains("Stellaegis.Access.Client", refused.Message);
     }
 
-    private static async Task<WebApplication> StartAsync(bool access = true)
+    private static async Task<WebApplication> StartAsync(bool access = true, ApplicationFrame? frame = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
-        builder.Services.AddStellaegisFrame(ApplicationFrame.SingleCompartment(Compartment.Parse("acme")).WithSharedSpace());
+        builder.Services.AddStellaegisFrame(frame ?? ApplicationFrame.SingleCompartment(Compartment.Parse("acme")).WithSharedSpace());
         if (access)
             builder.Services.AddStellaegisAccessInMemory();
         builder.Services.AddStellaegisAdministration(_ => { });

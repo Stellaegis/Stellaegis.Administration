@@ -3,8 +3,8 @@
 The administration screens of an application built on the Stellaegis base — its accounts, compartments, roles and
 permissions —, a React application compiled into a package the host mounts.
 
-> Nothing is released yet: the package signs a person in, reads their rights and shows the menu they open; the screens
-> behind it are being written.
+> Nothing is released yet. The first screen is written: the people, listed, searched and read. What is done to them, and
+> the other screens, follow.
 
 The screens call the administration routes of Stellaegis.Identity, Stellaegis.Issuer and Stellaegis.Registry with a
 token of the host's own issuer, and Stellaegis.Access decides every call.
@@ -22,8 +22,9 @@ var administration = app.MapGroup("/api/admin");
 administration.MapAdministrationEndpoints();     // GET /api/admin/me
 ```
 
-`GET me` tells the screens what the caller may do on the platform, for a menu to offer nothing they do not hold. It reads
-the rights from Access, in the process of the host or through Stellaegis.Access.Client.
+`GET me` tells the screens what the caller may do on the platform, for a menu to offer nothing they do not hold, and
+whether the application has several compartments, for the screens to say nothing of them when it has one. It reads the
+rights from Access, in the process of the host or through Stellaegis.Access.Client.
 
 An application that installs the package needs no Node: the application is compiled in it.
 
@@ -62,6 +63,16 @@ host chose for the request, else in English.
 
 The menu names the screens the person may open, and no other; the address of another says that access is denied. Under
 768 px, the menu folds behind a button.
+
+## The screens
+
+| Screen | Opens with | Shows |
+| --- | --- | --- |
+| `people` | `users.read` | The accounts, 50 at a time, found by the beginning of any word of their name or e-mail, whatever the accents. The record of a person: their account, and the roles they hold on the platform (`operators.read`) and in the application (`memberships.read`), by the titles `roles.read` gives |
+
+The address holds what is shown — the search, the page, the record that is open —: a link sent to somebody with the same
+rights opens the same screen. The search, the order and the pages are those of the routes: nothing is filtered in the
+browser, which never holds more than one page.
 
 ## Signing in
 

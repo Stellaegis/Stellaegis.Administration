@@ -1,4 +1,5 @@
 import { createContext, use } from 'react';
+import type { AccountState } from './accounts';
 
 const fr = {
   administration: 'Administration',
@@ -14,6 +15,9 @@ const fr = {
   noAccessBody: 'Ce compte est bien connecté, mais il ne dispose d’aucun droit ici. Pour en obtenir, s’adresser à un administrateur.',
   noScreenAccessTitle: 'Accès refusé',
   noScreenAccessBody: 'Ce compte n’a pas le droit d’ouvrir cette page. Pour l’obtenir, s’adresser à un administrateur.',
+  brokenTitle: 'Affichage impossible',
+  brokenBody: 'Une erreur est survenue dans cette page. La recharger, ou s’adresser à un administrateur si cela se reproduit.',
+  reload: 'Recharger',
   notFoundTitle: 'Page introuvable',
   notFoundBody: 'Aucune page ne correspond à cette adresse.',
   backToStart: 'Revenir à l’accueil',
@@ -32,6 +36,47 @@ const fr = {
   appearanceLight: 'Claire',
   appearanceDark: 'Sombre',
   people: 'Personnes',
+  person: 'Personne',
+  close: 'Fermer',
+  loading: 'Chargement',
+  yes: 'Oui',
+  no: 'Non',
+  never: 'Jamais',
+  dateTime: dateTimeIn('fr'),
+  searchPeople: 'Rechercher un nom ou une adresse',
+  clearSearch: 'Effacer la recherche',
+  accountCount: (count: number) => `${numberIn('fr')(count)} ${count < 2 ? 'compte' : 'comptes'}`,
+  found: (count: number) => `${count} ${count < 2 ? 'résultat' : 'résultats'}`,
+  foundMoreThan: (count: number) => `Plus de ${count} résultats`,
+  name: 'Nom',
+  email: 'Adresse e-mail',
+  state: 'État',
+  accountStates: { active: 'Actif', awaitingActivation: 'À activer', locked: 'Verrouillé', blocked: 'Bloqué' } as Record<AccountState, string>,
+  secondFactor: 'Vérification en deux étapes',
+  enabled: 'Activée',
+  notEnabled: 'Non activée',
+  lastSignIn: 'Dernière connexion',
+  failedSignIns: 'Échecs depuis',
+  emailVerified: 'Adresse vérifiée',
+  createdAt: 'Compte créé',
+  roles: 'Rôles',
+  noRole: 'Aucun rôle',
+  onPlatform: 'Sur la plateforme',
+  inApplication: 'Dans l’application',
+  rolesNotRead: 'Les rôles n’ont pas pu être lus.',
+  pages: 'Pages',
+  nextPage: 'Page suivante',
+  previousPage: 'Page précédente',
+  firstPage: 'Première page',
+  nobodyTitle: 'Aucun résultat',
+  nobodyBody: 'Aucun compte ne correspond. La recherche porte sur le début des mots du nom et de l’adresse.',
+  searchTooLongTitle: 'Recherche trop longue',
+  searchTooLongBody: 'Une recherche contient huit mots au plus.',
+  pageLostTitle: 'Page introuvable',
+  pageLostBody: 'Cette adresse ne mène plus à une page de la liste.',
+  notReadTitle: 'Lecture impossible',
+  personNotFoundTitle: 'Personne introuvable',
+  personNotFoundBody: 'Ce compte n’existe pas, ou il a été supprimé.',
 };
 
 export type Texts = typeof fr;
@@ -50,6 +95,9 @@ const en: Texts = {
   noAccessBody: 'This account is signed in, but holds no rights here. An administrator can grant some.',
   noScreenAccessTitle: 'Access denied',
   noScreenAccessBody: 'This account may not open this page. An administrator can grant access.',
+  brokenTitle: 'Could not be displayed',
+  brokenBody: 'Something went wrong in this page. Reload it, or contact an administrator if it keeps happening.',
+  reload: 'Reload',
   notFoundTitle: 'Page not found',
   notFoundBody: 'No page matches this address.',
   backToStart: 'Back to the start',
@@ -67,7 +115,58 @@ const en: Texts = {
   appearanceLight: 'Light',
   appearanceDark: 'Dark',
   people: 'People',
+  person: 'Person',
+  close: 'Close',
+  loading: 'Loading',
+  yes: 'Yes',
+  no: 'No',
+  never: 'Never',
+  dateTime: dateTimeIn('en'),
+  searchPeople: 'Search a name or an address',
+  clearSearch: 'Clear the search',
+  accountCount: (count) => `${numberIn('en')(count)} ${count === 1 ? 'account' : 'accounts'}`,
+  found: (count) => `${count} ${count === 1 ? 'result' : 'results'}`,
+  foundMoreThan: (count) => `More than ${count} results`,
+  name: 'Name',
+  email: 'E-mail address',
+  state: 'State',
+  accountStates: { active: 'Active', awaitingActivation: 'To be activated', locked: 'Locked', blocked: 'Blocked' },
+  secondFactor: 'Two-step verification',
+  enabled: 'Enabled',
+  notEnabled: 'Not enabled',
+  lastSignIn: 'Last sign-in',
+  failedSignIns: 'Failures since',
+  emailVerified: 'Address verified',
+  createdAt: 'Account created',
+  roles: 'Roles',
+  noRole: 'No role',
+  onPlatform: 'On the platform',
+  inApplication: 'In the application',
+  rolesNotRead: 'The roles could not be read.',
+  pages: 'Pages',
+  nextPage: 'Next page',
+  previousPage: 'Previous page',
+  firstPage: 'First page',
+  nobodyTitle: 'No result',
+  nobodyBody: 'No account matches. The search looks at the beginning of the words of the name and the address.',
+  searchTooLongTitle: 'Search too long',
+  searchTooLongBody: 'A search holds eight words at most.',
+  pageLostTitle: 'Page not found',
+  pageLostBody: 'This address no longer leads to a page of the list.',
+  notReadTitle: 'Could not be read',
+  personNotFoundTitle: 'Person not found',
+  personNotFoundBody: 'This account does not exist, or it was deleted.',
 };
+
+function dateTimeIn(language: string) {
+  const format = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' });
+  return (instant: string) => format.format(new Date(instant));
+}
+
+function numberIn(language: string) {
+  const format = new Intl.NumberFormat(language);
+  return (value: number) => format.format(value);
+}
 
 const languages: Record<string, Texts> = { fr, en };
 

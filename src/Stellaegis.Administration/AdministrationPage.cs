@@ -98,7 +98,7 @@ internal sealed class AdministrationPage
               <meta name="viewport" content="width=device-width, initial-scale=1">
               <title>{{HtmlEncoder.Default.Encode(title)}}</title>
               {{icon}}
-              <style nonce="{{nonce}}">:root { color-scheme: light dark } body { margin: 0 }</style>
+              <style nonce="{{nonce}}">:root { color-scheme: light dark } body, h1, h2, h3 { margin: 0 }</style>
               <script type="application/json" id="stellaegis-host">{{host}}</script>
               <script type="module" src="{{HtmlEncoder.Default.Encode(pathBase + AssetsPath + script)}}"></script>
             </head>

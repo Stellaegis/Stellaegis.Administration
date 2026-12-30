@@ -1,0 +1,22 @@
+import { createContext, use } from 'react';
+import type { Api, Rights } from './api';
+
+/** What every screen works with. */
+export type Administration = {
+  api: Api;
+  rights: Rights;
+  /** The issuer no longer renews the session: says so over the screen, which stays. */
+  sessionEnded: () => void;
+  /** A route refused what the menu offered: the rights are read again. */
+  rightsChanged: () => void;
+};
+
+export const AdministrationContext = createContext<Administration | null>(null);
+
+export function useAdministration(): Administration {
+  const administration = use(AdministrationContext);
+  if (!administration) {
+    throw new Error('useAdministration is read under the shell.');
+  }
+  return administration;
+}
