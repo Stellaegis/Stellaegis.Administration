@@ -2,9 +2,13 @@ using System.Collections.Concurrent;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Stellaegis.Access;
+using Stellaegis.Access.AspNetCore;
 using Stellaegis.Identity;
 using Stellaegis.Identity.AspNetCore;
 using Stellaegis.Issuer;
+using Stellaegis.Messaging;
+using Stellaegis.Messaging.Configuration;
+using Stellaegis.Messaging.Outbox;
 using Stellaegis.Primitives;
 using Stellaegis.Registry;
 
@@ -19,28 +23,33 @@ public static class SampleFrame
 }
 
 /// <summary>
-/// The roles the example declares: the owner of the compartment, a role the registry reserves, and another beside it; on the
-/// platform, one role holding every operation of the catalogue and one that only reads.
+/// The applications that share this base. The base is one of them, with the five platform roles the registry provides. The
+/// others run elsewhere, and each delivers its manifest: the files of the folder <c>applications</c>, which the installation reads.
 /// </summary>
-public static class SampleRoles
+public static class SampleApplications
 {
-    public const string SuperAdmin = "super_admin";
+    /// <summary>The base over the modules this host mounts, its roles named in French.</summary>
+    public static ApplicationManifest Base(IEnumerable<ModuleDeclaration> modules) => BaseApplication.Manifest("1.0.0", modules, new Dictionary<string, string>
+    {
+        [PlatformRoles.SuperAdmin] = "Super-administrateur",
+        [PlatformRoles.SecurityManager] = "Gestionnaire de la sécurité",
+        [PlatformRoles.CompartmentManager] = "Gestionnaire des compartiments",
+        [PlatformRoles.ApplicationManager] = "Gestionnaire des applications",
+        [PlatformRoles.Support] = "Support",
+    }) with
+    {
+        Names = new Dictionary<string, string> { ["en"] = "Administration", ["fr"] = "Administration" },   // what the screens call it
+    };
 
-    public const string Support = "support";
+    /// <summary>The manifests delivered, in the order of their names; one that does not hold stops the installation.</summary>
+    public static IReadOnlyList<ApplicationManifest> Delivered(string contentRoot) =>
+        [.. Directory.EnumerateFiles(Path.Combine(contentRoot, "applications"), "*.json").Order(StringComparer.Ordinal).Select(Read)];
 
-    public const string AccessManager = "access_manager";
-
-    public static IReadOnlyList<RoleDeclaration> Declarations(IEnumerable<ModuleDeclaration> modules) =>
-    [
-        new(RegistryRoles.Owner, RoleScope.Compartment, RoleCategory.Administration, "Propriétaire", []),
-        new(AccessManager, RoleScope.Compartment, RoleCategory.Administration, "Gestionnaire des accès", [],
-            AssignableRoles.Every(CompartmentRoleSelector.Business)),
-        new(Support, RoleScope.Platform, RoleCategory.Administration, "Support",
-            modules.SelectMany(module => module.Operations).Where(operation => operation.Kind == OperationKind.Read).DistinctBy(operation => operation.Identity, StringComparer.Ordinal).ToList()),
-        new(SuperAdmin, RoleScope.Platform, RoleCategory.Administration, "Super-administrateur",
-            modules.SelectMany(module => module.Operations).DistinctBy(operation => operation.Identity, StringComparer.Ordinal).ToList(),
-            AssignableRoles.Every(CompartmentRoleSelector.All, allPlatform: true)),
-    ];
+    private static ApplicationManifest Read(string file)
+    {
+        var read = ApplicationManifest.Parse(File.ReadAllText(file));
+        return read.IsSuccess ? read.Value : throw new InvalidOperationException($"{Path.GetFileName(file)}: {read.Error}");
+    }
 }
 
 // ── What the host brings to compose the packages ────────────────────────
@@ -71,11 +80,11 @@ public sealed class AccessRightsSink(IAccessProjection projection) : IRightsSink
     public Task ReplaceMembershipsAsync(string subject, IReadOnlyCollection<Compartment> compartments, CancellationToken cancellationToken = default)
         => projection.ReplaceMembershipsAsync(subject, compartments, cancellationToken);
 
-    public Task ReplaceUserGrantsAsync(string subject, Compartment compartment, IReadOnlyCollection<OperationGrant> grants, CancellationToken cancellationToken = default)
-        => projection.ReplaceUserGrantsAsync(subject, compartment, grants.Select(grant => new AccessGrant(grant.Operation, grant.RequiresSecondFactor)).ToList(), cancellationToken);
+    public Task ReplaceUserGrantsAsync(string subject, Compartment compartment, IReadOnlyCollection<PermissionGrant> grants, CancellationToken cancellationToken = default)
+        => projection.ReplaceUserGrantsAsync(subject, compartment, grants.Select(grant => new AccessGrant(grant.Permission, grant.RequiresSecondFactor)).ToList(), cancellationToken);
 
-    public Task ReplaceAdminGrantsAsync(string subject, IReadOnlyCollection<OperationGrant> grants, CancellationToken cancellationToken = default)
-        => projection.ReplaceAdminGrantsAsync(subject, grants.Select(grant => new AccessGrant(grant.Operation, grant.RequiresSecondFactor)).ToList(), cancellationToken);
+    public Task ReplaceAdminGrantsAsync(string subject, IReadOnlyCollection<PermissionGrant> grants, CancellationToken cancellationToken = default)
+        => projection.ReplaceAdminGrantsAsync(subject, grants.Select(grant => new AccessGrant(grant.Permission, grant.RequiresSecondFactor)).ToList(), cancellationToken);
 
     public Task RemoveCompartmentAsync(Compartment compartment, CancellationToken cancellationToken = default)
         => projection.RemoveCompartmentAsync(compartment, cancellationToken);
@@ -90,17 +99,19 @@ public sealed class HttpRightsSink(HttpClient access) : IRightsSink
     public Task ReplaceMembershipsAsync(string subject, IReadOnlyCollection<Compartment> compartments, CancellationToken cancellationToken = default)
         => PutAsync($"memberships/{Uri.EscapeDataString(subject)}", compartments.Select(compartment => compartment.Value), cancellationToken);
 
-    public Task ReplaceUserGrantsAsync(string subject, Compartment compartment, IReadOnlyCollection<OperationGrant> grants, CancellationToken cancellationToken = default)
-        => PutAsync($"user-grants/{Uri.EscapeDataString(subject)}/{compartment.Value}", grants.Select(grant => new AccessGrant(grant.Operation, grant.RequiresSecondFactor)), cancellationToken);
+    public Task ReplaceUserGrantsAsync(string subject, Compartment compartment, IReadOnlyCollection<PermissionGrant> grants, CancellationToken cancellationToken = default)
+        => PutAsync($"user-grants/{Uri.EscapeDataString(subject)}/{compartment.Value}", grants.Select(Projected), cancellationToken);
 
-    public Task ReplaceAdminGrantsAsync(string subject, IReadOnlyCollection<OperationGrant> grants, CancellationToken cancellationToken = default)
-        => PutAsync($"admin-grants/{Uri.EscapeDataString(subject)}", grants.Select(grant => new AccessGrant(grant.Operation, grant.RequiresSecondFactor)), cancellationToken);
+    public Task ReplaceAdminGrantsAsync(string subject, IReadOnlyCollection<PermissionGrant> grants, CancellationToken cancellationToken = default)
+        => PutAsync($"admin-grants/{Uri.EscapeDataString(subject)}", grants.Select(Projected), cancellationToken);
 
     public Task RemoveCompartmentAsync(Compartment compartment, CancellationToken cancellationToken = default)
         => DeleteAsync($"compartments/{compartment.Value}", cancellationToken);
 
     public Task RemoveSubjectAsync(string subject, CancellationToken cancellationToken = default)
         => DeleteAsync($"subjects/persons/{Uri.EscapeDataString(subject)}", cancellationToken);
+
+    private static ProjectedGrant Projected(PermissionGrant grant) => new(grant.Permission.Application, grant.Permission.Operation, grant.RequiresSecondFactor);
 
     private async Task PutAsync<T>(string path, IEnumerable<T> snapshot, CancellationToken cancellationToken)
     {
@@ -174,6 +185,26 @@ public sealed class SampleEventPublisher(IEventPublisher bus, BlockedAccounts ac
         }
         logger.LogInformation("Event {Event}", @event);
         await bus.PublishAsync(@event, cancellationToken);
+    }
+}
+
+/// <summary>
+/// Sends a mail before it answers, in place of the outbox: a verb ends its process, and no worker of the outbox runs in it. A
+/// relay that refuses the mail fails the act that sent it, which stays to be validated.
+/// </summary>
+internal sealed class SentAtOnce(IServiceScopeFactory scopes) : IMessageOutbox
+{
+    public async Task<Guid> EnqueueAsync(Space space, EmailMessage message, string? transportName, CancellationToken cancellationToken = default)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        // Read a moment ago by the sender, which writes the mail to the log instead when there is no relay.
+        var relays = await scope.ServiceProvider.GetRequiredService<IEmailConfigResolver>().ResolveAsync(space, cancellationToken);
+        var relay = relays!.Transports[transportName ?? "default"];
+        await scope.ServiceProvider.GetRequiredService<IEmailTransport>().SendAsync(new ResolvedTransport
+        {
+            Host = relay.Host, Port = relay.Port, Security = relay.Security, Auth = relay.Auth, Credentials = relay.Credentials, EnvelopeFrom = relay.EnvelopeFrom,
+        }, message, cancellationToken);
+        return Guid.NewGuid();
     }
 }
 

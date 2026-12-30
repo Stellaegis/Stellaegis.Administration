@@ -19,10 +19,14 @@ builder.Services.AddStellaegisAdministration(builder.Configuration);   // Stella
 app.MapStaticAssets();               // the compiled application
 app.MapStellaegisAdministration();   // under /admin, or the prefix given
 
-var administration = app.MapGroup("/api/admin");
+var administration = app.MapGroup("/api/admin").OfApplication(BaseApplication.Code).RequireAuthorizationPerPermission();
 ...                                              // the administration routes of the modules
+administration.MapRegistryInvitationEndpoints(); // optional: the invitations, those of the operators included
 administration.MapAdministrationEndpoints();     // GET /api/admin/me
 ```
+
+Several applications may share one base, and a right is an operation in one of them. These screens administer the base: every
+route they call belongs to it, `stellaegis`, and asks for its operation there.
 
 `GET me` tells the screens what the caller may do on the platform, for a menu to offer nothing they do not hold, and
 whether the application has several compartments, for the screens to say nothing of them when it has one. It reads the
@@ -71,7 +75,7 @@ The menu names the screens the person may open, and no other; the address of ano
 | Screen | Opens with | Shows |
 | --- | --- | --- |
 | `people` | `users.read` | The accounts, 50 at a time, found by the beginning of any word of their name or e-mail, whatever the accents. The record of a person: their account, and the roles they hold on the platform (`operators.read`) and in the application (`memberships.read`), by the titles `roles.read` gives, and the applications they have open (`tokens.read`) |
-| `requests` | `operators.read` | What waits for a second administrator: a role of the platform given, above all. With `validations.decide`, a request is validated or refused by somebody else than its author, who may only withdraw it |
+| `requests` | `operators.read` | What waits for a second administrator: a role of the platform given, above all. With `validations.decide`, a request is validated or refused by somebody else than its author, who may only withdraw it. A role to create or change is shown whole — what it allows in each application, what the change adds and takes away, the roles it gives —, an operator to invite with their address and roles. A request the screen cannot read is not validated there |
 | `mail` | `messaging.read` | The relay the platform sends its mails by: its server, its account, the sender. With `messaging.write`, it is set, removed, and tried by a message whose answer from the server is shown as it is. A relay deployed with the host is shown and tried, not changed |
 
 ### What is done to a person
@@ -96,7 +100,11 @@ The menu names the screens the person may open, and no other; the address of ano
 - **An application is listed once**, by the last access the issuer gave it: these screens, which keep no refresh token, get
   a new one at each renewal.
 
-The screens need the routes of Stellaegis.Identity 9.4.0 and Stellaegis.Issuer 5.8.0.
+- **Roles are offered by application** when several have some. A role goes by its title; two that share one, the clerk of
+  invoicing and that of payroll, are told apart by the name of their application, which `catalog.read` gives, and its code otherwise.
+
+The screens need the routes of Stellaegis.Identity 9.4.0, Stellaegis.Issuer 5.8.0 and Stellaegis.Registry 8.0.0, and
+Stellaegis.Access 7.0.0.
 
 ### The relay
 
@@ -112,8 +120,8 @@ browser, which never holds more than one page.
 
 `Stellaegis.Administration.Mails` answers the two ports the modules leave to the host, `IIdentityMailer` and
 `IInvitationSender`: a code to check an address or to sign in, the links that activate an account, choose a new password,
-approve or undo a change of address, the notices of an address already registered and of an account locked, and the
-invitation. Each is in French and in English, as text and as HTML.
+approve or undo a change of address, the notices of an address already registered and of an account locked, the invitation
+to the application and that of an operator, to administer it. Each is in French and in English, as text and as HTML.
 
 ```csharp
 builder.Services.AddStellaegisEmail(builder.Configuration);
@@ -132,6 +140,8 @@ builder.Services.AddStellaegisAdministrationMails(builder.Configuration);   // S
 - **The relay is that of the platform**: the frame of the host declares a shared space, and the mails are sent under it.
 - **Without a relay, the mails go to the log**, their links and codes included.
 - **Other words**: a port the host registers itself before the call is kept, one by one or both.
+- **An invitation leaves when it is validated**, by the process where it is: a command that validates acts and ends there
+  sends its mail before it ends, as `SentAtOnce` of the example host does, since no worker of the outbox runs in it.
 - **Several processes**: the one that serves the issuer sends mails too. It hears of a relay changed through the bus, by
   `MessagingConfigChangedEvent`, or takes it once its cache runs out. The example host wires it.
 
@@ -177,7 +187,7 @@ Stellaegis:Administration:ApiBase   = https://admin.api.example.com/api/admin
 - **One domain.** The hidden frame that renews the token needs the cookie of the issuer, which a browser sends within one
   site: `identity.example.com` and `admin.example.com` are one, `identity.example.com` and `admin.example.org` are not.
   With an issuer on another site, the session is said to have ended each time a token runs out.
-- **Access apart.** The host of the routes asks it with a client of its own, granted `decisions.read` in the shared space.
+- **Access apart.** The host of the routes asks it with a client of its own, granted `stellaegis:decisions.read` in the shared space.
 - **A bus between them.** `Stellaegis.Backplane` tells every process of an account blocked or a right withdrawn in another.
 
 The example host plays both forms.

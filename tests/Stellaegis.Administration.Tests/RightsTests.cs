@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Stellaegis.Access;
 using Stellaegis.Primitives;
+using Stellaegis.Primitives.AspNetCore;
 using Stellaegis.Primitives.Hosting;
 
 namespace Stellaegis.Administration.Tests;
@@ -46,7 +47,7 @@ public sealed class RightsTests
     {
         await using var app = await StartAsync();
         await app.Services.GetRequiredService<IAccessProjection>().ReplaceAdminGrantsAsync("jane",
-            [new AccessGrant("users.read", RequiresSecondFactor: true), new AccessGrant("roles.read", RequiresSecondFactor: false)], Ct);
+            [Held("stellaegis", "users.read", secondFactor: true), Held("stellaegis", "roles.read")], Ct);
 
         var alone = await RightsOfAsync(app, "jane");
         var proven = await RightsOfAsync(app, "jane", "mfa");
@@ -55,6 +56,18 @@ public sealed class RightsTests
         Assert.Equal(["users.read"], alone.Awaiting);
         Assert.Equal(["roles.read", "users.read"], proven.Allowed);
         Assert.Empty(proven.Awaiting);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("invoicing")]
+    public async Task What_a_person_holds_in_another_application_is_not_told_whatever_the_group_says(string? group)
+    {
+        await using var app = await StartAsync(application: group);
+        await app.Services.GetRequiredService<IAccessProjection>().ReplaceAdminGrantsAsync("jane",
+            [Held("invoicing", "users.read"), Held("stellaegis", "roles.read")], Ct);
+
+        Assert.Equal(["roles.read"], (await RightsOfAsync(app, "jane")).Allowed);
     }
 
     [Fact]
@@ -97,7 +110,7 @@ public sealed class RightsTests
         Assert.Contains("Stellaegis.Access.Client", refused.Message);
     }
 
-    private static async Task<WebApplication> StartAsync(bool access = true, ApplicationFrame? frame = null)
+    private static async Task<WebApplication> StartAsync(bool access = true, ApplicationFrame? frame = null, string? application = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -110,10 +123,15 @@ public sealed class RightsTests
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
-        app.MapGroup("/api/admin").MapAdministrationEndpoints();
+        var group = app.MapGroup("/api/admin");
+        if (application is not null)
+            group.OfApplication(application);
+        group.MapAdministrationEndpoints();
         await app.StartAsync(Ct);
         return app;
     }
+
+    private static AccessGrant Held(string application, string operation, bool secondFactor = false) => new(Permission.Parse($"{application}:{operation}"), secondFactor);
 
     private static async Task<HttpResponseMessage> SendAsync(WebApplication app, string subject, string? method = null)
     {

@@ -44,8 +44,18 @@ dotnet run -- validate <act-id>                 # or with --reject
 ```
 
 The act records the account of the system that ran the verb. The application, already running, sees the right once the rights
-it keeps are read again. Besides the two roles of the installation, the example declares `support`, on the platform, which
-reads everything and changes nothing, and `access_manager`, in the application.
+it keeps are read again. An operator invited is sent their mail by the verb itself.
+
+## The applications
+
+The base is an application like the others, `stellaegis`, with the five platform roles of Stellaegis.Registry, named in
+French. Two more share it, each declared by the manifest it would deliver, in
+[applications/](Stellaegis.Administration.Sample/applications): invoicing and payroll. Neither runs here: what the example
+shows is their operations in the catalogue, and their roles beside those of the base. Both have a clerk, whom the screens
+tell apart by their application. No role of the base holds an operation of theirs.
+
+`install` records every file of the folder, and says what each changed. A manifest that no longer declares an operation takes
+it back from the roles that held it; a version older than the one in place is refused.
 
 The installation also declares the client of the screens. Its addresses are in `appsettings.json`, under
 `Stellaegis:Issuer:Clients:administration`: on another port, change them there, with `Urls`, `Stellaegis:Issuer:Issuer`,

@@ -2,7 +2,7 @@
 // administration screens over it, on PostgreSQL or on SQL Server, in one process or in five (Topology.cs). One
 // compartment, the company, and the shared space the platform is administered from. samples/README.md says how to play it.
 //
-//   dotnet run -- install --admin-email admin@acme.test     the database, the schemas, the roles, the first administrator
+//   dotnet run -- install --admin-email admin@acme.test     the database, the schemas, the applications, the first administrator
 //   dotnet run -- validate [<act-id> [--reject]]            what waits for a second administrator, when there is none yet
 //   dotnet run                                              verifies the schemas, then serves
 
@@ -26,6 +26,7 @@ using Stellaegis.Issuer.Server;
 using Stellaegis.Messaging;
 using Stellaegis.Messaging.AspNetCore;
 using Stellaegis.Messaging.MailKit;
+using Stellaegis.Messaging.Outbox;
 using Stellaegis.Messaging.Secrets;
 using Stellaegis.Primitives;
 using Stellaegis.Primitives.AspNetCore;
@@ -67,6 +68,8 @@ if (backbone)
     engine.AddBackbone(builder.Services, builder.Configuration);
     // The mails of the accounts and of the invitations, by the relay set from the screens and kept in the vault. Until one is
     // set, they go to the log. The outbox is in memory: a mail waiting for a second attempt does not outlive the process.
+    if (installs)
+        builder.Services.AddSingleton<IMessageOutbox, SentAtOnce>();
     builder.Services.AddStellaegisEmail(builder.Configuration);
     builder.Services.AddStellaegisMailKitTransport();
     builder.Services.AddStellaegisEmailVaultConfiguration(builder.Configuration);
@@ -184,11 +187,13 @@ if (parts.HasFlag(Parts.Screens))
 
 if (parts.HasFlag(Parts.Routes))
 {
-    var administration = app.MapGroup("/api/admin");
-    administration.MapIdentityAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
-    administration.MapIssuerAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
-    administration.MapRegistryAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
-    administration.MapMessagingAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
+    // The routes of the base: each asks for its operation in it, stellaegis:users.read.
+    var administration = app.MapGroup("/api/admin").OfApplication(BaseApplication.Code).RequireAuthorizationPerPermission();
+    administration.MapIdentityAdminEndpoints();
+    administration.MapIssuerAdminEndpoints();
+    administration.MapRegistryAdminEndpoints();
+    administration.MapRegistryInvitationEndpoints();
+    administration.MapMessagingAdminEndpoints();
     administration.MapAdministrationEndpoints();   // /api/admin/me
 }
 
@@ -201,9 +206,8 @@ if (hub)
 
 if (access && parts != Parts.All)
 {
-    var decisions = app.MapGroup("/api");
-    decisions.MapAccessDecisionEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
-    decisions.MapAccessProjectionEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
+    app.MapGroup("/api").MapAccessDecisionEndpoints();   // who may ask depends on the application asked about: Access decides it
+    app.MapGroup("/api").OfApplication(BaseApplication.Code).MapAccessProjectionEndpoints().RequireAuthorizationPerPermission();
 }
 
 app.Run();

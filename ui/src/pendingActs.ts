@@ -1,21 +1,6 @@
 import { subjectOf, type Account } from './accounts';
 import type { Api } from './api';
-
-/** An act that takes effect once somebody else validated it, as `GET registry/validations` answers it. */
-export type Request = {
-  actId: string;
-  kind: 'platform_role' | 'role_definition' | 'ownership_rescue' | 'hand_delivery';
-  subject: string | null;
-  role: string | null;
-  compartment: string | null;
-  proposedAt: string;
-  proposedBy: string;
-  expiresAt: string;
-  validatedBy: string | null;
-  rejectedBy: string | null;
-};
-
-export const isOpen = (request: Request, now: Date) => !request.validatedBy && !request.rejectedBy && new Date(request.expiresAt) > now;
+import { isOpen, type Request } from './request';
 
 /** The requests still open, the oldest first: the route answers the closed ones too. */
 export async function listRequests(api: Api, signal: AbortSignal): Promise<Request[]> {

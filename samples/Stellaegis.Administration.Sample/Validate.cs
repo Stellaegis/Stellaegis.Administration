@@ -27,7 +27,7 @@ public static class Validate
             var now = DateTimeOffset.UtcNow;
             var waiting = (await validations.ListAsync()).Where(act => act.IsPendingAt(now)).ToList();
             foreach (var act in waiting)
-                Console.WriteLine($"{act.ActId}  {act.Kind} {act.Role} for {await NameAsync(directory, act.Subject)}, asked by {await NameAsync(directory, act.Proposed.By.Value)} at {act.Proposed.At:u}, until {act.ExpiresAt:u}");
+                Console.WriteLine($"{act.ActId}  {act.Kind} {await DescribeAsync(directory, act)}, asked by {await NameAsync(directory, act.Proposed.By.Value)} at {act.Proposed.At:u}, until {act.ExpiresAt:u}");
             if (waiting.Count == 0)
                 Console.WriteLine("No act waits for a validation.");
             return 0;
@@ -47,6 +47,19 @@ public static class Validate
         Console.WriteLine($"Act {actId} {(rejects ? "rejected" : "validated")} by {actor}.");
         return 0;
     }
+
+    // What would take effect: nobody validates what they cannot read.
+    private static async Task<string> DescribeAsync(IUserDirectory directory, PendingAct act) => act switch
+    {
+        { Definition: { } definition } => $"{act.Role} \"{definition.DisplayName}\", {act.Scope} {definition.Category}, holding {ListOf(definition.Permissions)}, assigning {AssignedBy(definition.Assignable ?? AssignableRoles.None)}",
+        { Invitation: { } invitation } => $"{string.Join(", ", invitation.Roles)} for {invitation.Email}",
+        _ => $"{act.Role} for {await NameAsync(directory, act.Subject)}",
+    };
+
+    private static string AssignedBy(AssignableRoles roles) => ListOf(
+        [.. roles.AllPlatform ? ["every platform role"] : Array.Empty<string>(), .. roles.Compartment is CompartmentRoleSelector.None ? [] : new[] { $"compartment roles: {roles.Compartment}" }, .. roles.Roles]);
+
+    private static string ListOf<T>(IReadOnlyCollection<T> items) => items.Count == 0 ? "nothing" : string.Join(", ", items);
 
     private static async Task<string> NameAsync(IUserDirectory directory, string? subject)
         => subject is not null && RegistryRules.IsSubject(subject) && (await directory.GetAsync(subject)) is { IsSuccess: true, Value: var person }

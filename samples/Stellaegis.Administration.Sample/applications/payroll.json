@@ -1,0 +1,22 @@
+{
+  "manifest": 1,
+  "application": { "code": "payroll", "name": { "en": "Payroll", "fr": "Paie" }, "version": "1.4.0" },
+  "modules": [
+    {
+      "name": "payslips",
+      "operations": [
+        { "operation": "payslips.read", "kind": "read", "secondFactor": false },
+        { "operation": "payslips.write", "kind": "write", "secondFactor": true }
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "name": "clerk", "scope": "compartment", "category": "business", "displayName": "Comptable",
+      "operations": [ "payslips.read", "payslips.write" ], "assigns": []
+    }
+  ],
+  "owner": [ "payslips.read" ],
+  "clients": [],
+  "services": []
+}

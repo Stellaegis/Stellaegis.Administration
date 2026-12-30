@@ -54,6 +54,12 @@ internal abstract class MailTexts
     /// <param name="lifetime">How long the link works.</param>
     public abstract Mail Invitation(string application, string? place, Uri link, TimeSpan lifetime);
 
+    /// <summary>The invitation of an operator, who administers the platform and joins no compartment.</summary>
+    /// <param name="application">The name of the application.</param>
+    /// <param name="link">The link that accepts it.</param>
+    /// <param name="lifetime">How long the link works.</param>
+    public abstract Mail OperatorInvitation(string application, Uri link, TimeSpan lifetime);
+
     /// <summary>A duration in the largest unit that says it whole, never shorter than it is: 90 minutes, 2 hours, 7 days.</summary>
     protected static string Duration(TimeSpan duration, (string One, string Many) minutes, (string One, string Many) hours, (string One, string Many) days)
     {
@@ -123,6 +129,12 @@ internal abstract class MailTexts
              $"Le lien est valable {For(lifetime)}. Si cette adresse n’a pas encore de compte, il permet de le créer.",
              "Si cette invitation est inattendue, ignorer ce message."], Link: ("Accepter l’invitation", link));
 
+        public override Mail OperatorInvitation(string application, Uri link, TimeSpan lifetime) => new(
+            $"{application} : invitation à administrer",
+            [$"Cette adresse est invitée à administrer {application}.",
+             $"Le lien est valable {For(lifetime)}. Si cette adresse n’a pas encore de compte, il permet de le créer.",
+             "Si cette invitation est inattendue, ignorer ce message."], Link: ("Accepter l’invitation", link));
+
         private static string For(TimeSpan duration) => Duration(duration, ("minute", "minutes"), ("heure", "heures"), ("jour", "jours"));
     }
 
@@ -184,6 +196,12 @@ internal abstract class MailTexts
         public override Mail Invitation(string application, string? place, Uri link, TimeSpan lifetime) => new(
             $"{application}: invitation",
             [place is null ? $"This address is invited to join {application}." : $"This address is invited to join {place} in {application}.",
+             $"The link works for {For(lifetime)}. If this address has no account yet, it lets you create one.",
+             "If you did not expect this invitation, ignore this message."], Link: ("Accept the invitation", link));
+
+        public override Mail OperatorInvitation(string application, Uri link, TimeSpan lifetime) => new(
+            $"{application}: invitation to administer",
+            [$"This address is invited to administer {application}.",
              $"The link works for {For(lifetime)}. If this address has no account yet, it lets you create one.",
              "If you did not expect this invitation, ignore this message."], Link: ("Accept the invitation", link));
 

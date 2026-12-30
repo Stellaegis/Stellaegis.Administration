@@ -20,12 +20,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **What is done to a person**: added, sent an activation or a password link, unlocked, blocked, signed out everywhere, their
   second factor reset, their roles given and taken. The record also lists the applications they have open. It needs
   Stellaegis.Identity 9.4.0 and Stellaegis.Issuer 5.8.0.
-- **The requests**: a role given on the platform waits for a second administrator, who validates or refuses it; its author
-  may withdraw it.
+- **The requests**: a role given on the platform, a role made or changed, an operator invited wait for a second administrator,
+  who reads what the request would do, then validates or refuses it; its author may withdraw it.
+- **Several applications on one base**: the rights read are those held in the base, and the roles are offered by application.
+  It needs Stellaegis.Registry 8.0.0 and Stellaegis.Access 7.0.0.
 - **The sending of mails**: the relay of the platform set, removed and tried from a screen, with the answer of the server.
   It needs Stellaegis.Messaging 5.1.0.
-- **`Stellaegis.Administration.Mails`**, a package of its own: the eight mails of the accounts and the invitation, in French
-  and in English, sent through Stellaegis.Messaging by the relay of the platform.
+- **`Stellaegis.Administration.Mails`**, a package of its own: the eight mails of the accounts, the invitation to
+  the application and that of an operator, in French and in English, sent through Stellaegis.Messaging by the relay of the platform.
 - **The shell**: a menu of the screens the person may open, light and dark themes, French and English, from a phone to a
   desk. The host gives its name, its logo, its favicon, an accent color and a stylesheet: `ApplicationName`, `LogoPath`,
   `FaviconPath`, `AccentColor`, `StylesheetPath`.

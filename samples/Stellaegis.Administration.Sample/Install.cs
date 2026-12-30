@@ -35,12 +35,19 @@ public static class Install
         await using var scope = provider.CreateAsyncScope();
         var services = scope.ServiceProvider;
 
-        var modules = provider.GetStellaegisModules();
-        var catalogue = await services.GetRequiredService<ICatalog>().RecordAsync(modules);
-        var declared = await services.GetRequiredService<IRoles>().DeclareAsync(SampleRoles.Declarations(modules), Installer);
-        if (declared.IsFailure)
-            throw new InvalidOperationException($"The roles were not declared: {declared.Error}");
-        Console.WriteLine($"Catalogue: {catalogue.Count} operations from {modules.Count} modules; roles declared.");
+        // The base, then the applications that share it: their operations in the catalogue, their roles, what each gives the
+        // owner of a compartment.
+        var delivered = SampleApplications.Delivered(provider.GetRequiredService<IHostEnvironment>().ContentRootPath);
+        foreach (var manifest in delivered.Prepend(SampleApplications.Base(provider.GetStellaegisModules())))
+        {
+            var change = Required(await services.GetRequiredService<IApplications>().InstallAsync(manifest, Installer), $"The application {manifest.Code} was not installed");
+            Console.WriteLine(change.IsEmpty
+                ? $"Application {manifest.Code} {manifest.Version}: in place already."
+                : $"Application {manifest.Code} {manifest.Version}: {change.AddedOperations.Count} operation(s) and {change.AddedRoles.Count} role(s) added, "
+                    + $"{change.RemovedOperations.Count} and {change.ReleasedRoles.Count} no longer declared; the rights of {change.People} person(s) recomputed.");
+        }
+        // Everyone's rights once more: an Access that starts empty, or that an update emptied, receives them here.
+        await services.GetRequiredService<IRightsProjection>().ProjectAllAsync();
 
         // The first administrator, without a password: they choose it behind the link printed at the end.
         var accounts = services.GetRequiredService<AccountAdministrationService>();
@@ -64,8 +71,8 @@ public static class Install
         var compartments = services.GetRequiredService<ICompartments>();
         if ((await compartments.GetAsync(SampleFrame.Company)).IsFailure)
             Required(await compartments.CreateAsync(SampleFrame.Company, "Acme SA", subject, Installer), "The compartment was not created");
-        Required(await services.GetRequiredService<IOperators>().AssignAsync(subject, SampleRoles.SuperAdmin, Installer), "The platform role was not assigned");
-        Console.WriteLine($"Administrator {email}: owner of {SampleFrame.Company}, {SampleRoles.SuperAdmin} on the platform.");
+        Required(await services.GetRequiredService<IOperators>().AssignAsync(subject, PlatformRoles.SuperAdmin, Installer), "The platform role was not assigned");
+        Console.WriteLine($"Administrator {email}: owner of {SampleFrame.Company}, {PlatformRoles.SuperAdmin} on the platform.");
 
         // The client of the screens, its addresses in the configuration (Stellaegis:Issuer:Clients:administration), and the
         // scope that gives its tokens the audience this host accepts.
@@ -87,7 +94,7 @@ public static class Install
         var backbone = new ClientDefinition("administration_services", "Administration services", ClientKind.Confidential, Scopes: ["access", "backplane"]);
         Required((await issuer.GetClientAsync(backbone.ClientId)).IsFailure ? await issuer.CreateClientAsync(backbone) : await issuer.UpdateClientAsync(backbone), "The client of the services was not declared");
         await services.GetRequiredService<IAccessProjection>().ReplaceClientGrantsAsync(backbone.ClientId, Space.Shared,
-            [AccessOperations.DecisionsRead.Identity, AccessOperations.GrantsRead.Identity, AccessOperations.GrantsWrite.Identity]);
+            [.. new[] { AccessOperations.DecisionsRead, AccessOperations.GrantsRead, AccessOperations.GrantsWrite }.Select(operation => Permission.Of(BaseApplication.Code, operation))]);
         Console.WriteLine($"Client {backbone.ClientId} declared.");
 
         if (token is not null)

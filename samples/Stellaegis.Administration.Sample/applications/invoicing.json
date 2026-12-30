@@ -1,0 +1,31 @@
+{
+  "manifest": 1,
+  "application": { "code": "invoicing", "name": { "en": "Invoicing", "fr": "Facturation" }, "version": "2.0.0" },
+  "modules": [
+    {
+      "name": "billing",
+      "operations": [
+        { "operation": "invoices.read", "kind": "read", "secondFactor": false },
+        { "operation": "invoices.write", "kind": "write", "secondFactor": false },
+        { "operation": "invoices.issue", "kind": "write", "secondFactor": true }
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "name": "clerk", "scope": "compartment", "category": "business", "displayName": "Comptable",
+      "operations": [ "invoices.read", "invoices.write" ], "assigns": []
+    },
+    {
+      "name": "access_manager", "scope": "compartment", "category": "administration", "displayName": "Gestionnaire des accès",
+      "operations": [ "invoices.read" ], "assigns": [ "clerk" ]
+    },
+    {
+      "name": "auditor", "scope": "platform", "category": "administration", "displayName": "Auditeur",
+      "operations": [ "invoices.read" ], "assigns": []
+    }
+  ],
+  "owner": [ "invoices.read", "invoices.write", "invoices.issue" ],
+  "clients": [],
+  "services": []
+}

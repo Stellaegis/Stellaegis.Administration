@@ -54,9 +54,13 @@ internal sealed class PlatformMailer(IServiceScopeFactory scopes, IOptions<Mails
         var pages = identity.Value.Links.PublicBase?.ToString().TrimEnd('/')
             ?? throw new InvalidOperationException($"An invitation is sent with the address of the page that accepts it: set {IdentityOptions.SectionName}:{nameof(IdentityOptions.Links)}:{nameof(LinkOptions.PublicBaseUrl)}.");
         var link = new Uri($"{pages}{InvitationPath}?token={Uri.EscapeDataString(message.Token)}", UriKind.Absolute);
+        var lifetime = message.ExpiresAt - time.GetUtcNow();
+        // No compartment: the invitation of an operator, to the platform.
+        if (message.Compartment is null)
+            return SendAsync(message.Email, texts => texts.OperatorInvitation(Application, link, lifetime), cancellationToken);
         // With one compartment, nothing speaks of compartments: the person joins the application.
         var place = frame.Compartments == CompartmentCount.Many ? message.CompartmentName : null;
-        return SendAsync(message.Email, texts => texts.Invitation(Application, place, link, message.ExpiresAt - time.GetUtcNow()), cancellationToken);
+        return SendAsync(message.Email, texts => texts.Invitation(Application, place, link, lifetime), cancellationToken);
     }
 
     private async Task SendAsync(string email, Func<MailTexts, Mail> write, CancellationToken cancellationToken, string? account = null)

@@ -1,10 +1,12 @@
 import { Button, Spinner, Text, Title2, makeStyles, tokens } from '@fluentui/react-components';
 import { useState } from 'react';
-import { listRoles } from './accounts';
 import { useAdministration } from './administration';
 import { Confirm, type Question } from './Confirm';
 import { Notice } from './Notice';
-import { decide, listRequests, namesIn, type Request } from './pendingActs';
+import { decide, listRequests, namesIn } from './pendingActs';
+import { ProposedRole } from './ProposedRole';
+import { isReadable, type Request } from './request';
+import { readRoleNames } from './roleNames';
 import { Said } from './Said';
 import { useTexts } from './texts';
 import { useLoad } from './useLoad';
@@ -35,8 +37,8 @@ export function Requests() {
   const [done, setDone] = useState('');
 
   const requests = useLoad('requests', async (signal) => {
-    const [open, roles] = await Promise.all([listRequests(api, signal), may('roles.read') ? listRoles(api, signal) : []]);
-    return { open, titles: new Map(roles.map((role) => [role.name, role.displayName])), names: may('users.read') ? await namesIn(api, open, signal) : new Map<string, string>() };
+    const [open, known] = await Promise.all([listRequests(api, signal), readRoleNames({ api, rights }, texts, signal)]);
+    return { open, known, names: may('users.read') ? await namesIn(api, open, signal) : new Map<string, string>() };
   });
 
   let content;
@@ -51,15 +53,24 @@ export function Requests() {
   } else if (requests.data.open.length === 0) {
     content = <Text>{texts.noRequest}</Text>;
   } else {
-    const { open, titles, names } = requests.data;
+    const { open, known, names } = requests.data;
+    const { titleOf } = known;
+    const currentOf = (request: Request) => known.roles.find(({ name }) => name === request.role);
     const who = (actor: string | null) => (actor === null ? '' : names.get(actor) ?? actor);
     const what = (request: Request) => {
-      const role = titles.get(request.role ?? '') ?? request.role ?? '';
+      const role = titleOf(request.role ?? '');
       switch (request.kind) {
         case 'platform_role': return texts.requestRole(role, who(request.subject));
-        case 'role_definition': return texts.requestRoleDefinition(role);
+        case 'role_definition':
+          // Without the roles, nothing tells a new one from one that changes.
+          if (!may('roles.read')) {
+            return texts.requestRoleDefinition(request.definition?.displayName ?? role);
+          }
+          return currentOf(request) ? texts.requestRoleChange(role) : texts.requestRoleCreation(request.definition?.displayName ?? role);
+        case 'operator_invitation': return texts.requestInvitation(request.invitation?.email ?? '', (request.invitation?.roles ?? []).map(titleOf).join(', '));
         case 'ownership_rescue': return texts.requestOwner(who(request.subject), rights.manyCompartments ? request.compartment : null);
         case 'hand_delivery': return texts.requestHandDelivery(who(request.subject));
+        default: return texts.requestOther(request.kind);
       }
     };
     const ask = (request: Request, title: string, action: string, decision: 'validate' | 'reject', said: string) =>
@@ -77,12 +88,13 @@ export function Requests() {
       <ul className={styles.list}>
         {open.map((request) => {
           const own = request.proposedBy === subject;
-          // What a role would hold is not told by the route: nobody agrees to what they cannot read.
-          const readable = request.kind !== 'role_definition';
+          const readable = isReadable(request);
           return (
             <li key={request.actId} className={styles.request}>
               <Text weight="semibold">{what(request)}</Text>
               <Text className={styles.muted}>{texts.requestedBy(own ? null : who(request.proposedBy), texts.dateTime(request.proposedAt), texts.dateTime(request.expiresAt))}</Text>
+              {request.definition && <ProposedRole proposed={request.definition} current={currentOf(request)} place={known.place} nameOfApplication={known.applicationName} titleOf={titleOf} />}
+              {request.invitation && <Text>{request.invitation.delivery === 'hand' ? texts.invitationByHand : texts.invitationByMail}</Text>}
               {own && <Text className={styles.muted}>{texts.ownRequest}</Text>}
               {!own && !readable && <Text className={styles.muted}>{texts.requestUnreadable}</Text>}
               {may('validations.decide') && (

@@ -20,10 +20,6 @@ export type AccountPage = { items: Account[]; totalCount: number; continuationTo
 /** A role held on the platform, or in a compartment, by its name. */
 export type Operator = { subject: string; roles: string[] };
 export type Membership = { compartment: string; roles: string[] };
-export type Role = { name: string; displayName: string; scope: 'platform' | 'compartment' };
-
-/** The role that goes with the ownership of a compartment: neither given nor taken back here. */
-export const OWNER = 'owner';
 
 /** What an application holds on behalf of a person, as `GET issuer/subjects/{subject}/sessions` answers it. */
 export type SignedIn = { authorizationId: string; clientName: string; createdAt: string };
@@ -52,8 +48,6 @@ export const subjectOf = (id: string) => id.replaceAll('-', '').toLowerCase();
 export const readPlatformRoles = (api: Api, id: string, signal: AbortSignal) => api.get<Operator>(`/registry/operators/${subjectOf(id)}`, signal);
 
 export const readMemberships = (api: Api, id: string, signal: AbortSignal) => api.get<Membership[]>(`/registry/memberships/users/${subjectOf(id)}`, signal);
-
-export const listRoles = (api: Api, signal: AbortSignal) => api.get<Role[]>('/registry/roles', signal);
 
 export const readSessions = (api: Api, id: string, signal: AbortSignal) => api.get<SignedIn[]>(`/issuer/subjects/${subjectOf(id)}/sessions`, signal);
 

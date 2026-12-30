@@ -1,0 +1,34 @@
+import type { RoleDefinition } from './roles';
+
+/** An act that takes effect once somebody else validated it, as `GET registry/validations` answers it. */
+export type Request = {
+  actId: string;
+  kind: 'platform_role' | 'role_definition' | 'ownership_rescue' | 'hand_delivery' | 'operator_invitation';
+  subject: string | null;
+  role: string | null;
+  compartment: string | null;
+  proposedAt: string;
+  proposedBy: string;
+  expiresAt: string;
+  validatedBy: string | null;
+  rejectedBy: string | null;
+  /** What the role would be. */
+  definition: RoleDefinition | null;
+  /** Who would be invited to administer the platform. */
+  invitation: { email: string; roles: string[]; delivery: 'email' | 'hand' } | null;
+};
+
+/** Whether the screen can say all of what a request would do: nobody agrees to what they cannot read. */
+export function isReadable({ kind, definition, invitation }: Pick<Request, 'kind' | 'definition' | 'invitation'>): boolean {
+  switch (kind) {
+    case 'role_definition': return definition !== null;
+    case 'operator_invitation': return invitation !== null;
+    case 'platform_role':
+    case 'ownership_rescue':
+    case 'hand_delivery': return true;
+    // A registry newer than these screens.
+    default: return false;
+  }
+}
+
+export const isOpen = (request: Request, now: Date) => !request.validatedBy && !request.rejectedBy && new Date(request.expiresAt) > now;

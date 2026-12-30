@@ -1,11 +1,9 @@
-import { Button, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Spinner, Subtitle2, Text, makeStyles, tokens } from '@fluentui/react-components';
+import { Button, Menu, MenuGroup, MenuGroupHeader, MenuItem, MenuList, MenuPopover, MenuTrigger, Spinner, Subtitle2, Text, makeStyles, tokens } from '@fluentui/react-components';
 import { Add24Regular, Dismiss20Regular } from '@fluentui/react-icons';
 import type { ReactNode } from 'react';
 import {
-  OWNER,
   givePlatformRole,
   giveRole,
-  listRoles,
   readMemberships,
   readOnlyCompartment,
   readPlatformRoles,
@@ -16,6 +14,8 @@ import {
 import { useAdministration } from './administration';
 import type { Question } from './Confirm';
 import { listRequests } from './pendingActs';
+import { readRoleNames } from './roleNames';
+import { OWNER, byApplication } from './roles';
 import { useTexts } from './texts';
 import { useLoad } from './useLoad';
 
@@ -40,6 +40,9 @@ type RolesProps = {
 
 type Named = { name: string; title: string };
 
+/** The roles that may be given, by application; `name` is absent when there is one application only. */
+type Offered = { name?: string; roles: Named[] };
+
 /** The roles a person holds, on the platform and in the application, given and taken back by who may. */
 export function PersonRoles({ id, name, version, own, ask }: RolesProps) {
   const styles = useStyles();
@@ -49,24 +52,29 @@ export function PersonRoles({ id, name, version, own, ask }: RolesProps) {
 
   // Each part for who may read it: without the definitions of the roles, their names stand for their titles.
   const roles = useLoad(`${id} ${version}`, async (signal) => {
-    const [platform, memberships, definitions, requests, only] = await Promise.all([
+    const [platform, memberships, known, requests, only] = await Promise.all([
       may('operators.read') ? readPlatformRoles(api, id, signal) : null,
       may('memberships.read') ? readMemberships(api, id, signal) : null,
-      may('roles.read') ? listRoles(api, signal) : [],
+      readRoleNames({ api, rights }, texts, signal),
       may('operators.read') ? listRequests(api, signal) : [],
       !rights.manyCompartments && may('compartments.read') ? readOnlyCompartment(api, signal) : null,
     ]);
-    const titles = new Map(definitions.map((role) => [role.name, role.displayName]));
-    const titled = (names: string[]): Named[] => names.map((role) => ({ name: role, title: titles.get(role) ?? role }));
+    const titled = (names: string[]): Named[] => names.map((role) => ({ name: role, title: known.titleOf(role) }));
     const awaited = requests.filter((request) => request.kind === 'platform_role' && request.subject === subjectOf(id)).map((request) => request.role ?? '');
-    const offered = (scope: 'platform' | 'compartment', held: string[]) =>
-      titled(definitions.filter((role) => role.scope === scope && role.name !== OWNER && !held.includes(role.name)).map((role) => role.name));
+    const offered = (scope: 'platform' | 'compartment', held: string[]): Offered[] => {
+      const groups = byApplication(known.roles.filter((role) => role.scope === scope && role.name !== OWNER && !held.includes(role.name)), known.applicationName);
+      return groups.map(({ application, items }) => ({
+        ...(groups.length > 1 && { name: application === null ? texts.otherRoles : known.applicationName(application) }),
+        roles: titled(items.map((role) => role.name)),
+      }));
+    };
     // With one compartment, the person who is not in it yet joins it with their first role.
     const places = memberships?.map((membership) => ({ ...membership, member: true })) ?? null;
     if (places?.length === 0 && only) {
       places.push({ compartment: only, roles: [], member: false });
     }
     return {
+      inApplication: known.place === 'applications' ? texts.inApplications : texts.inApplication,
       platform: platform && { held: titled(platform.roles), awaited: titled(awaited), offered: offered('platform', [...platform.roles, ...awaited]) },
       places: places?.map((place) => ({ ...place, held: titled(place.roles), offered: offered('compartment', place.roles) })) ?? null,
     };
@@ -88,7 +96,7 @@ export function PersonRoles({ id, name, version, own, ask }: RolesProps) {
     );
   }
 
-  const { platform, places } = roles.data;
+  const { platform, places, inApplication } = roles.data;
   const taking = (role: Named, act: () => Promise<void>) =>
     ask({ title: texts.takeRoleTitle(role.title, name), body: texts.takeRoleBody, action: texts.remove }, async () => {
       await act();
@@ -111,11 +119,11 @@ export function PersonRoles({ id, name, version, own, ask }: RolesProps) {
         />
       )}
       {/* With one compartment, nothing speaks of compartments. */}
-      {places?.length === 0 && !rights.manyCompartments && <RolesIn place={texts.inApplication} held={[]} />}
+      {places?.length === 0 && !rights.manyCompartments && <RolesIn place={inApplication} held={[]} />}
       {places?.map((place) => (
         <RolesIn
           key={place.compartment}
-          place={rights.manyCompartments ? place.compartment : texts.inApplication}
+          place={rights.manyCompartments ? place.compartment : inApplication}
           held={place.held}
           offered={!own && may('memberships.grant') && (place.member || may('memberships.add')) ? place.offered : []}
           onGiven={(role) =>
@@ -131,7 +139,7 @@ export function PersonRoles({ id, name, version, own, ask }: RolesProps) {
   );
 }
 
-type RolesInProps = { place: string; held: Named[]; awaited?: Named[]; offered?: Named[]; onGiven?: (role: Named) => void; onTaken?: ((role: Named) => void) | undefined };
+type RolesInProps = { place: string; held: Named[]; awaited?: Named[]; offered?: Offered[]; onGiven?: (role: Named) => void; onTaken?: ((role: Named) => void) | undefined };
 
 function RolesIn({ place, held, awaited = [], offered = [], onGiven, onTaken }: RolesInProps) {
   const styles = useStyles();
@@ -162,7 +170,14 @@ function RolesIn({ place, held, awaited = [], offered = [], onGiven, onTaken }: 
               <Button size="large" icon={<Add24Regular />} aria-label={`${texts.giveARole}, ${place}`}>{texts.giveARole}</Button>
             </MenuTrigger>
             <MenuPopover>
-              <MenuList>{offered.map((role) => <MenuItem key={role.name} className={styles.choice} onClick={() => onGiven(role)}>{role.title}</MenuItem>)}</MenuList>
+              <MenuList>
+                {offered.map(({ name, roles }) => (
+                  <MenuGroup key={name ?? ''}>
+                    {name && <MenuGroupHeader>{name}</MenuGroupHeader>}
+                    {roles.map((role) => <MenuItem key={role.name} className={styles.choice} onClick={() => onGiven(role)}>{role.title}</MenuItem>)}
+                  </MenuGroup>
+                ))}
+              </MenuList>
             </MenuPopover>
           </Menu>
         </div>

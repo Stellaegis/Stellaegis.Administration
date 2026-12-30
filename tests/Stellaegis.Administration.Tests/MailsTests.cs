@@ -51,6 +51,7 @@ public sealed class MailsTests
         await mailer.SendAccountLockedAsync(to, DateTimeOffset.UtcNow.AddMinutes(15), Ct);
         await services.GetRequiredService<IInvitationSender>().SendAsync(
             new InvitationMessage(to, "t+k", DateTimeOffset.UtcNow.AddDays(7), Compartment.Parse("acme"), "Acme <SA>"), Ct);
+        await services.GetRequiredService<IInvitationSender>().SendAsync(new InvitationMessage(to, "o+p", DateTimeOffset.UtcNow.AddDays(7), null, null), Ct);
     }
 
     [Theory]
@@ -63,7 +64,7 @@ public sealed class MailsTests
         await using var provider = services;
         await InCultureAsync(culture, () => SendAllAsync(services, "jane@example.test"));
 
-        Assert.Equal(9, sent.Mails.Count);
+        Assert.Equal(10, sent.Mails.Count);
         Assert.All(sent.Mails, mail =>
         {
             Assert.Equal(Space.Shared, mail.Space);
@@ -73,9 +74,9 @@ public sealed class MailsTests
             Assert.Contains($"<html lang=\"{language}\">", mail.Message.HtmlBody);
             Assert.DoesNotContain("123456", mail.Message.Subject);   // a locked phone shows the subject
         });
-        Assert.Equal(9, sent.Mails.Select(mail => mail.Message.Subject).Distinct().Count());
-        string[] durations = [quarter, "10 minutes", hour, week, "", "3 ", day, quarter, week];
-        for (var i = 0; i < 9; i++)
+        Assert.Equal(10, sent.Mails.Select(mail => mail.Message.Subject).Distinct().Count());
+        string[] durations = [quarter, "10 minutes", hour, week, "", "3 ", day, quarter, week, week];
+        for (var i = 0; i < 10; i++)
             Assert.Contains(durations[i], sent.Mails[i].Message.TextBody);
         foreach (var i in new[] { 2, 3, 5, 6 })
         {
@@ -83,6 +84,7 @@ public sealed class MailsTests
             Assert.Contains("href=\"https://identity.example.test/page?token=a%2Bb&amp;x=1\"", sent.Mails[i].Message.HtmlBody);
         }
         Assert.Contains("https://identity.example.test/invitation?token=t%2Bk", sent.Mails[8].Message.TextBody);
+        Assert.Contains("https://identity.example.test/invitation?token=o%2Bp", sent.Mails[9].Message.TextBody);
         Assert.Contains("new@example.test", sent.Mails[5].Message.TextBody);
     }
 

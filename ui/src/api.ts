@@ -1,7 +1,7 @@
 import type { Host } from './host';
 import { SessionEnded, type Session } from './session';
 
-/** What the person may do on the platform (`GET me`): operations as `target.name`. */
+/** What the person may do on the platform (`GET me`): operations of the base, as `target.name`. */
 export type Rights = {
   allowed: string[];
   /** Held, and refused to this session until it proves a second factor. */

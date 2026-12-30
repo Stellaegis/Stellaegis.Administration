@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Stellaegis.Access;
 using Stellaegis.Access.AspNetCore;
 using Stellaegis.Primitives;
+using Stellaegis.Primitives.AspNetCore;
 using Stellaegis.Primitives.Hosting;
 
 namespace Stellaegis.Administration;
@@ -79,6 +80,10 @@ public static class AdministrationEndpointRouteBuilderExtensions
     /// to say nothing of them when it has one. It asks an authenticated caller and no operation: a person who holds nothing
     /// gets two empty lists. A courtesy — every route decides again.
     /// </summary>
+    /// <remarks>
+    /// The operations are those held in the base, <c>stellaegis</c>, whose routes the screens call: the route belongs to it,
+    /// whatever the group it is mapped in says.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">This host can read no right: it holds Access neither in process nor over HTTP.</exception>
     public static IEndpointConventionBuilder MapAdministrationEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -91,14 +96,17 @@ public static class AdministrationEndpointRouteBuilderExtensions
             http.Response.Headers.CacheControl = "no-store";
             var rights = await http.ReadAccessRightsAsync(cancellationToken);
             return new AdministrationRights(rights.Allowed, rights.AwaitingSecondFactor, frame.Compartments == CompartmentCount.Many);
-        }).RequireAuthorization();
+        }).OfApplication(BaseCode).RequireAuthorization();
     }
+
+    // The code of the base, BaseApplication.Code of Stellaegis.Registry, which this package has no other reason to reference.
+    private const string BaseCode = "stellaegis";
 
     private static readonly string[] Read = [HttpMethods.Get, HttpMethods.Head];
 }
 
 /// <summary>What <c>GET me</c> answers: what the caller may do on the platform, and what the screens have to know of the application.</summary>
-/// <param name="Allowed">The operations a route would allow to this session, as <c>target.name</c>.</param>
+/// <param name="Allowed">The operations of the base a route would allow to this session, as <c>target.name</c>.</param>
 /// <param name="AwaitingSecondFactor">Those held, and refused to this session until it proves a second factor.</param>
 /// <param name="ManyCompartments">Whether the application has several compartments.</param>
 internal sealed record AdministrationRights(IReadOnlyList<string> Allowed, IReadOnlyList<string> AwaitingSecondFactor, bool ManyCompartments);

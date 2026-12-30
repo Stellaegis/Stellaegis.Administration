@@ -40,6 +40,7 @@ public static class Bus
         .Register<ActProposedEvent>("registry.act_proposed", _ => Recipient.All)
         .Register<PendingActClosedEvent>("registry.pending_act_closed", _ => Recipient.All)
         .Register<UserChangedEvent>("registry.user_changed", _ => Recipient.All)
+        .Register<ApplicationInstalledEvent>("registry.application_installed", _ => Recipient.All)
         .Register<RoleChangedEvent>("registry.role_changed", _ => Recipient.All)
         .Register<MembershipChangedEvent>("registry.membership_changed", _ => Recipient.All)
         .Register<RightsChangedEvent>("registry.rights_changed", _ => Recipient.All)
