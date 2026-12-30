@@ -1,8 +1,8 @@
-# The names of the example under one domain, in front of one process or of four: only the four addresses below change.
+# The names of the example under one domain, in front of one process or of five: only the five addresses below change.
 #
-#   SAMPLE_DOMAIN   the domain; the machine resolves identity., admin., admin.api. and access.api. under it
+#   SAMPLE_DOMAIN   the domain; the machine resolves identity., admin., admin.api., access.api. and backplane.api. under it
 #   SAMPLE_PORT     the port the names are served on, 443 unless given
-#   AUTHORITY, SCREENS, ROUTES, ACCESS   where each part listens; localhost:7150, one process for all, unless given
+#   AUTHORITY, SCREENS, ROUTES, ACCESS, BACKPLANE   where each part listens; localhost:7150, one process for all, unless given
 {
 	admin off
 	auto_https disable_redirects
@@ -39,11 +39,22 @@ https://admin.api.{$SAMPLE_DOMAIN}:{$SAMPLE_PORT:443} {
 	}
 }
 
-# Called by the other processes, never by a browser: in a deployment, this name leads to a private address.
+# The last two are called by the other processes, never by a browser: in a deployment, their names lead to a private
+# address.
 https://access.api.{$SAMPLE_DOMAIN}:{$SAMPLE_PORT:443} {
 	tls internal
 	handle /api/access/* {
 		reverse_proxy {$ACCESS:localhost:7150}
+	}
+	handle {
+		respond 404
+	}
+}
+
+https://backplane.api.{$SAMPLE_DOMAIN}:{$SAMPLE_PORT:443} {
+	tls internal
+	handle /api/backplane/* {
+		reverse_proxy {$BACKPLANE:localhost:7150}
 	}
 	handle {
 		respond 404

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
-  <!-- The example host: the whole base in one process or in four, on PostgreSQL or on SQL Server, with the administration screens
+  <!-- The example host: the whole base in one process or in five, on PostgreSQL or on SQL Server, with the administration screens
        of this repository. Not a package, never packed. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -25,6 +25,8 @@
     <PackageReference Include="Stellaegis.Access.SqlServer" />
     <PackageReference Include="Stellaegis.Access.AspNetCore" />
     <PackageReference Include="Stellaegis.Access.Client" />
+    <PackageReference Include="Stellaegis.Backplane.Client" />
+    <PackageReference Include="Stellaegis.Backplane.Server" />
     <PackageReference Include="Stellaegis.Registry.PostgreSQL" />
     <PackageReference Include="Stellaegis.Registry.SqlServer" />
     <PackageReference Include="Stellaegis.Registry.AspNetCore" />

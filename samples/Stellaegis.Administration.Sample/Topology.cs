@@ -19,8 +19,11 @@ public enum Parts
     /// <summary>The decision point, at <c>access.api.{domain}/api/access</c>, called by the other processes alone.</summary>
     Access = 8,
 
-    /// <summary>One process for all.</summary>
-    All = Authority | Screens | Routes | Access,
+    /// <summary>The bus between the processes, at <c>backplane.api.{domain}/api/backplane</c>, called by them alone.</summary>
+    Backplane = 16,
+
+    /// <summary>One process for all, which needs neither the routes of Access nor those of the bus.</summary>
+    All = Authority | Screens | Routes | Access | Backplane,
 }
 
 /// <summary>
@@ -37,12 +40,16 @@ public static class Topology
         var parts = configuration["Sample:Parts"] is { Length: > 0 } named ? Enum.Parse<Parts>(named) : Parts.All;
         var settings = new Dictionary<string, string?>();
 
-        // Two processes share no memory, and this example has no bus to say that a right was withdrawn: the yes of Access
-        // are not kept. A host with Stellaegis.Backplane keeps them, and invalidates them on the events of Access.
-        if (!parts.HasFlag(Parts.Access))
-            settings["Stellaegis:Access:Cache:Enabled"] = "false";
-        if (parts == Parts.Access)
-            settings["Stellaegis:Issuer:Bearer:Audiences:0"] = "access";
+        // The audiences this process answers for: the routes the screens call, and what the other processes call.
+        var audiences = new List<string>();
+        if ((parts & (Parts.Authority | Parts.Routes)) != 0)
+            audiences.Add("administration");
+        if (parts != Parts.All && parts.HasFlag(Parts.Access))
+            audiences.Add("access");
+        if (parts == Parts.Backplane)
+            audiences.Add("backplane");
+        for (var i = 0; i < audiences.Count; i++)
+            settings[$"Stellaegis:Issuer:Bearer:Audiences:{i}"] = audiences[i];
 
         if (configuration["Sample:Domain"] is { Length: > 0 } domain)
         {
@@ -57,6 +64,7 @@ public static class Topology
             settings["Stellaegis:Administration:Authority"] = identity;
             settings["Stellaegis:Administration:ApiBase"] = $"https://admin.api.{domain}/api/admin";
             settings["Stellaegis:Access:Client:BaseUrl"] = $"https://access.api.{domain}/api/access";
+            settings["Stellaegis:Backplane:Client:BaseUrl"] = $"https://backplane.api.{domain}";
             settings["Cors:AllowedOrigins:0"] = screens;
         }
 

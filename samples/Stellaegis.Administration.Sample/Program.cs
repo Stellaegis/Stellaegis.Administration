@@ -1,5 +1,5 @@
 // The example host of Stellaegis.Administration: the base of the family — accounts, issuer, access, registry — with the
-// administration screens over it, on PostgreSQL or on SQL Server, in one process or in four (Topology.cs). One
+// administration screens over it, on PostgreSQL or on SQL Server, in one process or in five (Topology.cs). One
 // compartment, the company, and the shared space the platform is administered from. samples/README.md says how to play it.
 //
 //   dotnet run -- install --admin-email admin@acme.test     the database, the schemas, the roles, the first administrator
@@ -12,6 +12,9 @@ using Stellaegis.Access.AspNetCore;
 using Stellaegis.Access.Client;
 using Stellaegis.Administration;
 using Stellaegis.Administration.Sample;
+using Stellaegis.Backplane;
+using Stellaegis.Backplane.Client;
+using Stellaegis.Backplane.Server;
 using Stellaegis.Identity;
 using Stellaegis.Identity.AspNetCore;
 using Stellaegis.Identity.Server;
@@ -35,9 +38,24 @@ var installs = args is ["install", ..];
 // tokens revoked —: the authority and the routes hold the three, over the same schemas.
 var backbone = installs || (parts & (Parts.Authority | Parts.Routes)) != 0;
 var access = installs || parts.HasFlag(Parts.Access);
+var hub = !installs && parts == Parts.Backplane;
 
 builder.Services.AddStellaegisFrame(SampleFrame.Value);
 builder.Services.AddStellaegisAdministration(builder.Configuration);
+
+// The bus comes before the modules, which publish nowhere when they find none.
+if (hub || (!installs && (backbone || access)))
+    builder.Services.AddStellaegisBackplane(Bus.Declare);
+if (hub)
+    builder.Services.AddStellaegisBackplaneServer<ServicesHearAll>(builder.Configuration).AddStellaegisInMemoryEventJournal();
+if (!installs && (backbone || access))
+{
+    if (parts == Parts.All)
+        builder.Services.AddStellaegisInMemoryBackplane();
+    else
+        builder.Services.AddStellaegisIssuerM2M(builder.Configuration).AddSingleton<IBackplaneTokenProvider, BusToken>().AddStellaegisBackplaneClient(builder.Configuration);
+}
+
 if (backbone)
     engine.AddBackbone(builder.Services, builder.Configuration);
 if (access)
@@ -61,11 +79,14 @@ if (installs)
     return await Install.RunAsync(engine, installation.Services, args[1..]);
 }
 
-if (backbone || access)
+if (backbone || access || hub)
 {
     builder.Services.AddStellaegisRequestContext(context => context.ActorFrom(Callers.PersonOrClient).ViaFromClaim("act"));
     builder.Services.AddStellaegisBearer(builder.Configuration);
-    builder.Services.AddStellaegisAccessPolicies();
+    if (hub)
+        builder.Services.AddAuthorization();   // the bus asks who calls, and Access nothing
+    else
+        builder.Services.AddStellaegisAccessPolicies();
 }
 
 if (backbone)
@@ -75,11 +96,13 @@ if (backbone)
     builder.Services.AddStellaegisIssuerAdmission(builder.Configuration);
     builder.Services.AddStellaegisRegistryIdentity();
     builder.Services.AddSingleton<IIdentityMailer, LoggingMailer>();
-    builder.Services.AddSingleton<IEventPublisher, SampleEventPublisher>();
+    builder.Services.AddSingleton<IEventPublisher>(services => ActivatorUtilities.CreateInstance<SampleEventPublisher>(services, (IEventPublisher)services.GetRequiredService<IEventBus>()));
 }
 
 if (parts.HasFlag(Parts.Authority))
 {
+    // The authority joins the hub under a token it issues itself: it has to listen before it has joined.
+    builder.Services.Configure<HostOptions>(options => options.ServicesStartConcurrently = true);
     builder.Services.AddStellaegisIdentityCookie();
     builder.Services.AddStellaegisIdentityPages(builder.Configuration);
     builder.Services.AddStellaegisIssuerPages(builder.Configuration);
@@ -120,15 +143,18 @@ var app = builder.Build();
 if (backbone || access)
     await app.Services.VerifyStellaegisDatabasesAsync();
 
+if (backbone)
+    Bus.Connect(app.Services);
+
 app.UseForwardedHeaders();
 app.UseRequestLocalization();
 app.MapStaticAssets();   // the files of the identity pages, and the compiled application of the administration
 app.UseCors();
-if (backbone || access)
+if (backbone || access || hub)
     app.UseAuthentication();
 if (backbone)
     app.UseWhen(context => !context.Request.Path.StartsWithSegments("/connect"), door => door.UseStellaegisActorAdmission());
-if (backbone || access)
+if (backbone || access || hub)
     app.UseAuthorization();
 
 if (parts.HasFlag(Parts.Authority))
@@ -149,8 +175,14 @@ if (parts.HasFlag(Parts.Routes))
     administration.MapAdministrationEndpoints();   // /api/admin/me
 }
 
-// Access answers over HTTP where somebody else asks it: apart from the others, never beside them.
-if (parts == Parts.Access)
+// Access and the bus answer over HTTP to the other processes, when there are others.
+if (hub)
+{
+    app.MapBackplaneHub("/api/backplane/hub").RequireAuthorization();
+    app.MapBackplaneEndpoints("/api/backplane").RequireAuthorization();
+}
+
+if (access && parts != Parts.All)
 {
     var decisions = app.MapGroup("/api");
     decisions.MapAccessDecisionEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());

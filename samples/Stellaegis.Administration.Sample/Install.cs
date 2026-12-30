@@ -77,11 +77,14 @@ public static class Install
         Required((await issuer.GetClientAsync(screens.ClientId)).IsFailure ? await issuer.CreateClientAsync(client) : await issuer.UpdateClientAsync(client), "The client was not declared");
         Console.WriteLine($"Client {screens.ClientId} declared.");
 
-        // What the other processes call Access with, when it runs apart: a client of their own, which Access lets ask a
-        // decision and write what the registry computes. Its secret is in the configuration, beside the addresses above.
-        if ((await issuer.GetScopeAsync("access")).IsFailure)
-            Required(await issuer.CreateScopeAsync(new ScopeDefinition("access", Description: "Asking Access, between services.")), "The scope of Access was not declared");
-        var backbone = new ClientDefinition("administration_services", "Administration services", ClientKind.Confidential, Scopes: ["access"]);
+        // What the processes call one another with, when they run apart: a client of their own, which the bus lets publish
+        // and hear, and Access ask a decision and write what the registry computes. Its secret is in the configuration, beside the addresses above.
+        foreach (var (name, description) in new[] { ("access", "Asking Access, between services."), ("backplane", "Publishing and hearing events, between services.") })
+        {
+            if ((await issuer.GetScopeAsync(name)).IsFailure)
+                Required(await issuer.CreateScopeAsync(new ScopeDefinition(name, Description: description)), $"The scope {name} was not declared");
+        }
+        var backbone = new ClientDefinition("administration_services", "Administration services", ClientKind.Confidential, Scopes: ["access", "backplane"]);
         Required((await issuer.GetClientAsync(backbone.ClientId)).IsFailure ? await issuer.CreateClientAsync(backbone) : await issuer.UpdateClientAsync(backbone), "The client of the services was not declared");
         await services.GetRequiredService<IAccessProjection>().ReplaceClientGrantsAsync(backbone.ClientId, Space.Shared,
             [AccessOperations.DecisionsRead.Identity, AccessOperations.GrantsRead.Identity, AccessOperations.GrantsWrite.Identity]);

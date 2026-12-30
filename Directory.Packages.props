@@ -22,6 +22,8 @@
     <PackageVersion Include="Stellaegis.Access.PostgreSQL" Version="6.2.0-preview.3" />
     <PackageVersion Include="Stellaegis.Access.Client" Version="6.2.0-preview.3" />
     <PackageVersion Include="Stellaegis.Access.SqlServer" Version="6.2.0-preview.3" />
+    <PackageVersion Include="Stellaegis.Backplane.Client" Version="5.1.1" />
+    <PackageVersion Include="Stellaegis.Backplane.Server" Version="5.1.1" />
     <PackageVersion Include="Stellaegis.Registry.PostgreSQL" Version="7.1.2" />
     <PackageVersion Include="Stellaegis.Registry.SqlServer" Version="7.1.2" />
     <PackageVersion Include="Stellaegis.Registry.AspNetCore" Version="7.1.2" />

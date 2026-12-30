@@ -1,8 +1,8 @@
 # The example host
 
 `Stellaegis.Administration.Sample` composes the whole base — accounts, issuer, access, registry — with the administration
-screens over it, in one process on port 7141, or in four behind a proxy. One compartment, the company `acme`, and the shared space the platform is
-administered from. The rest of the base comes from NuGet.
+screens over it, in one process on port 7141, or in five behind a proxy. One compartment, the company `acme`, and the
+shared space the platform is administered from. The rest of the base comes from NuGet.
 
 ## The engine
 
@@ -38,13 +38,13 @@ The installation also declares the client of the screens. Its addresses are in `
 `Stellaegis:Issuer:Clients:administration`: on another port, change them there, with `Urls`, `Stellaegis:Issuer:Issuer`,
 `Stellaegis:Issuer:Bearer:Authority` and `Stellaegis:Identity:Links:PublicBaseUrl`.
 
-## Under names, in one process or in four
+## Under names, in one process or in five
 
-`Sample:Domain` puts each part at its name — `identity.`, `admin.`, `admin.api.` and `access.api.` of the domain —, and the
-[Caddyfile](Stellaegis.Administration.Sample/Caddyfile) serves the names. It takes [Caddy](https://caddyserver.com), its
-local authority trusted (`caddy trust`, once), and the four names resolved to this machine, in its hosts file.
+`Sample:Domain` puts each part at its name — `identity.`, `admin.`, `admin.api.`, `access.api.` and `backplane.api.` of the
+domain —, and the [Caddyfile](Stellaegis.Administration.Sample/Caddyfile) serves the names. It takes
+[Caddy](https://caddyserver.com), its local authority trusted (`caddy trust`, once), and the five names resolved to this machine, in its hosts file.
 
-`Sample:Parts` says what a process serves, `Authority`, `Screens`, `Routes` or `Access`; everything when it is empty. The
+`Sample:Parts` says what a process serves, `Authority`, `Screens`, `Routes`, `Access` or `Backplane`; everything when it is empty. The
 installation is the same for both forms, and is run with the domain, which the client of the screens is declared with.
 
 ```powershell
@@ -55,15 +55,22 @@ dotnet run -- install --admin-email admin@acme.test
 $env:Urls = "http://localhost:7150"; dotnet run
 caddy run                                                     # in another terminal, from the folder of the host
 
-# Or four, each in its terminal with Sample__Domain, and the proxy told where they are
+# Or five, each in its terminal with Sample__Domain, and the proxy told where they are
 $env:Sample__Parts = "Authority"; $env:Urls = "http://localhost:7150"; dotnet run
 $env:Sample__Parts = "Screens";   $env:Urls = "http://localhost:7151"; dotnet run
 $env:Sample__Parts = "Routes";    $env:Urls = "http://localhost:7152"; dotnet run
 $env:Sample__Parts = "Access";    $env:Urls = "http://localhost:7153"; dotnet run
-$env:SCREENS = "localhost:7151"; $env:ROUTES = "localhost:7152"; $env:ACCESS = "localhost:7153"; caddy run
+$env:Sample__Parts = "Backplane"; $env:Urls = "http://localhost:7154"; dotnet run
+$env:SCREENS = "localhost:7151"; $env:ROUTES = "localhost:7152"; $env:ACCESS = "localhost:7153"; $env:BACKPLANE = "localhost:7154"
+caddy run
 ```
 
 The screens are at `https://admin.example.test/admin` in both. The authority and the routes share the schemas of the
 accounts, of the issuer and of the registry; Access alone holds its own, and the two others reach it with a client the
-installation declares. There is no bus between the processes: each reads the blocked accounts again every two minutes, and
-no decision of Access is cached. A deployment takes `Stellaegis.Backplane` for both.
+installation declares.
+
+The bus, `Stellaegis.Backplane`, tells every process what another wrote: an account blocked, a token revoked, a right
+withdrawn are refused everywhere at once, where each process would otherwise keep what it knows until it next reads or its
+cache runs out. The authority, the routes and Access join it as they start, and stop after a minute without it; the
+authority listens first, since the token they join with comes from it. Only what a process holds in memory hangs on the bus:
+what an event has the example write is written where the event is born.

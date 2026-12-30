@@ -163,21 +163,21 @@ public sealed class LoggingMailer(ILogger<LoggingMailer> logger) : IIdentityMail
 }
 
 /// <summary>
-/// The bus of the example: an event is handed to its subscribers straight away, in the process that publishes it. This is where
-/// the host wires the four packages together, as the doctrine asks of a host — a module subscribes to nothing, it
-/// offers explicit operations the host calls:
+/// Where the events of the modules arrive, in the process that publishes them: what an event has the host write is
+/// written here, then the event goes to the bus, which tells every process (<see cref="Bus"/>). This is where the host
+/// wires the four packages together, as the doctrine asks of a host — a module subscribes to nothing, it offers explicit
+/// operations the host calls:
 /// <list type="bullet">
 ///   <item>an account registered in Identity is recorded in the registry's directory, by the person themselves;</item>
 ///   <item>an account blocked is deactivated in the registry — which withdraws its rights from Access through the
-///   sink —, refused by the admission at once, and every token the issuer gave it is revoked;</item>
-///   <item>an account unblocked is reactivated and admitted again;</item>
+///   sink —, and every token the issuer gave it is revoked;</item>
+///   <item>an account unblocked is reactivated;</item>
 ///   <item>whatever renews the security stamp of the account — a password, an address, a second factor, a block —
 ///   revokes every token the issuer gave it: the refresh tokens are refused by the stamp already, and the access
 ///   tokens are cut at once rather than at their expiration.</item>
 /// </list>
-/// A host with several processes registers the bus of <c>Stellaegis.Backplane</c> instead, and subscribes the same way.
 /// </summary>
-public sealed class SampleEventPublisher(BlockedAccounts accounts, IServiceScopeFactory scopes, ILogger<SampleEventPublisher> logger) : IEventPublisher
+public sealed class SampleEventPublisher(IEventPublisher bus, BlockedAccounts accounts, IServiceScopeFactory scopes, ILogger<SampleEventPublisher> logger) : IEventPublisher
 {
     /// <summary>The actor the host records the facts of Identity under, in the registry.</summary>
     private static readonly Actor Identity = Actor.Job("identity");
@@ -196,7 +196,7 @@ public sealed class SampleEventPublisher(BlockedAccounts accounts, IServiceScope
                 }
                 break;
             case UserBlockedEvent blocked:
-                accounts.Block(blocked.UserUniqueId);
+                accounts.Block(blocked.UserUniqueId);   // here without waiting for the bus, which tells the others
                 using (var scope = scopes.CreateScope())
                 {
                     var subject = blocked.UserUniqueId.ToString("N");
@@ -220,6 +220,7 @@ public sealed class SampleEventPublisher(BlockedAccounts accounts, IServiceScope
                 break;
         }
         logger.LogInformation("Event {Event}", @event);
+        await bus.PublishAsync(@event, cancellationToken);
     }
 }
 

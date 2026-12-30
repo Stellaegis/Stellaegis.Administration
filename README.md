@@ -81,6 +81,7 @@ Stellaegis:Administration:ApiBase   = https://admin.api.example.com/api/admin
   site: `identity.example.com` and `admin.example.com` are one, `identity.example.com` and `admin.example.org` are not.
   With an issuer on another site, the session is said to have ended each time a token runs out.
 - **Access apart.** The host of the routes asks it with a client of its own, granted `decisions.read` in the shared space.
+- **A bus between them.** `Stellaegis.Backplane` tells every process of an account blocked or a right withdrawn in another.
 
 The example host plays both forms.
 
@@ -106,9 +107,8 @@ TypeScript stays on 6.0 until `typescript-eslint` accepts 7.
 
 ## The example host
 
-`samples/` holds a host that composes the whole base with the screens, in one process or in four, on PostgreSQL or on SQL
-Server:
-[samples/README.md](samples/README.md).
+`samples/` holds a host that composes the whole base with the screens, in one process or in five, on PostgreSQL or on SQL
+Server: [samples/README.md](samples/README.md).
 
 ## License
 
