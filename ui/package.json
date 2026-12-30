@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@fluentui/react-components": "^9.75.3",
+    "oidc-client-ts": "^3.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

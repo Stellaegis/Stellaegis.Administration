@@ -11,3 +11,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **The package**: `AddStellaegisAdministration` and `MapStellaegisAdministration`, the React application compiled into it as
   static web assets, and the page that loads it wherever the host mounts it. No screen yet.
+- **The sign-in**: a public client with a code and PKCE, the token in memory, renewed on demand while the session lasts. A
+  session without the second factor the platform requires, a person without rights and a session that has ended are each
+  told so.
+- `MapAdministrationEndpoints`: `GET me`, what the caller may do on the platform.

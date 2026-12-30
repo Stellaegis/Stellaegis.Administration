@@ -95,9 +95,63 @@ public sealed partial class PageTests
         var response = await app.GetTestClient().GetAsync("/admin", Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("frame-ancestors 'none'", response.Headers.GetValues("Content-Security-Policy"));
+        Assert.Contains("frame-ancestors 'none'", PolicyOf(response));
         Assert.Equal("DENY", response.Headers.GetValues("X-Frame-Options").Single());
         Assert.True(response.Headers.CacheControl!.NoCache);
+    }
+
+    [Fact]
+    public async Task The_policy_runs_the_scripts_of_the_package_alone_and_a_style_by_the_nonce_of_this_answer()
+    {
+        await using var app = await StartAsync(app => app.MapStellaegisAdministration());
+
+        var policy = PolicyOf(await app.GetTestClient().GetAsync("/admin", Ct));
+        var nonce = (await HostOfAsync(app, "/admin")).GetProperty("nonce").GetString();
+
+        Assert.Contains("default-src 'none'; script-src 'self'; style-src 'nonce-", policy);
+        Assert.Contains("connect-src 'self';", policy);
+        Assert.DoesNotContain("unsafe", policy);
+        Assert.DoesNotContain(nonce!, policy);   // another answer, another nonce
+    }
+
+    [Fact]
+    public async Task An_issuer_and_routes_elsewhere_are_told_to_the_application_and_allowed_by_the_policy()
+    {
+        await using var app = await StartAsync(app => app.MapStellaegisAdministration(), options =>
+        {
+            options.Authority = "https://login.acme.test/issuer";
+            options.ApiBase = "https://api.acme.test/admin";
+        });
+
+        var policy = PolicyOf(await app.GetTestClient().GetAsync("/admin", Ct));
+
+        Assert.Equal("https://login.acme.test/issuer", (await HostOfAsync(app, "/admin")).GetProperty("authority").GetString());
+        Assert.Contains("connect-src 'self' https://login.acme.test https://api.acme.test;", policy);
+        Assert.Contains("frame-src 'self' https://login.acme.test;", policy);
+    }
+
+    [Fact]
+    public async Task The_renewal_comes_back_to_a_page_of_its_own_the_only_one_its_origin_may_frame()
+    {
+        await using var app = await StartAsync(app => app.MapStellaegisAdministration());
+
+        var response = await app.GetTestClient().GetAsync("/admin/silent-callback?code=x", Ct);
+
+        Assert.Contains("frame-ancestors 'self'", PolicyOf(response));
+        Assert.Equal("SAMEORIGIN", response.Headers.GetValues("X-Frame-Options").Single());
+        Assert.Contains("silentCallback", ScriptIn(await response.Content.ReadAsStringAsync(Ct)));
+    }
+
+    [Theory]
+    [InlineData("login.acme.test")]
+    [InlineData("/issuer")]
+    [InlineData("https://login.acme.test/")]
+    public async Task An_issuer_without_a_whole_address_refuses_to_start(string authority)
+    {
+        var refused = await Assert.ThrowsAsync<OptionsValidationException>(
+            () => StartAsync(app => app.MapStellaegisAdministration(), options => options.Authority = authority));
+
+        Assert.Contains("Authority", refused.Message);
     }
 
     [Theory]
@@ -147,6 +201,8 @@ public sealed partial class PageTests
         var page = await app.GetTestClient().GetStringAsync(address, Ct);
         return JsonDocument.Parse(HostElement().Match(page).Groups[1].Value).RootElement;
     }
+
+    private static string PolicyOf(HttpResponseMessage response) => response.Headers.GetValues("Content-Security-Policy").Single();
 
     private static string ScriptIn(string page) => ScriptElement().Match(page).Groups[1].Value;
 

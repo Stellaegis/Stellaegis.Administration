@@ -31,6 +31,7 @@ var engine = Engine.From(builder.Configuration);
 builder.Services.AddStellaegisFrame(SampleFrame.Value);
 engine.AddStores(builder.Services, builder.Configuration);
 builder.Services.AddStellaegisRightsSink<AccessRightsSink>();
+builder.Services.AddStellaegisAdministration(builder.Configuration);
 
 if (args is ["install", ..])
 {
@@ -55,8 +56,6 @@ builder.Services.AddStellaegisAccessPolicies();
 
 builder.Services.AddStellaegisRegistryAdministration();
 builder.Services.AddStellaegisRegistryIdentity();
-
-builder.Services.AddStellaegisAdministration(builder.Configuration);
 
 builder.Services.AddAuthentication(options =>
     {
@@ -91,6 +90,7 @@ var administration = app.MapGroup("/api/admin");
 administration.MapIdentityAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
 administration.MapIssuerAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
 administration.MapRegistryAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
+administration.MapAdministrationEndpoints();   // /api/admin/me
 
 app.MapStellaegisAdministration();   // /admin
 

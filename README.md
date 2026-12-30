@@ -3,7 +3,8 @@
 The administration screens of an application built on the Stellaegis base — its accounts, compartments, roles and
 permissions —, a React application compiled into a package the host mounts.
 
-> Nothing is released yet: the package serves its page, which has no screen so far.
+> Nothing is released yet: the package serves its page, which signs a person in and reads their rights; no
+> screen follows yet.
 
 The screens call the administration routes of Stellaegis.Identity, Stellaegis.Issuer and Stellaegis.Registry with a
 token of the host's own issuer, and Stellaegis.Access decides every call.
@@ -15,7 +16,14 @@ builder.Services.AddStellaegisAdministration(builder.Configuration);   // Stella
 ...
 app.MapStaticAssets();               // the compiled application
 app.MapStellaegisAdministration();   // under /admin, or the prefix given
+
+var administration = app.MapGroup("/api/admin");
+...                                              // the administration routes of the modules
+administration.MapAdministrationEndpoints();     // GET /api/admin/me
 ```
+
+`GET me` tells the screens what the caller may do on the platform, for a menu to offer nothing they do not hold. The host
+refuses to start when Stellaegis.Identity, Stellaegis.Issuer, Stellaegis.Access or Stellaegis.Registry is not registered.
 
 An application that installs the package needs no Node: the application is compiled in it.
 
@@ -27,12 +35,50 @@ read from the request, and nothing is compiled for one host.
 | Option | Default | |
 | --- | --- | --- |
 | `ApiBase` | `/api/admin` | Where the administration routes are: a path of this host, or the address of another; no trailing slash |
+| `Authority` | this host | The address of the issuer, when it is another host; no trailing slash |
+| `ClientId` | `administration` | The client the screens sign in as |
+| `Scope` | `administration` | The scope whose audience the administration routes accept |
+
+## Signing in
+
+The screens are a public client of the issuer, with an authorization code and PKCE. The installation declares it:
+
+- a client `administration`, public, with the scopes `email`, `profile` and `administration`;
+- a scope `administration`, whose audience is among those the bearer of the host accepts;
+- its addresses, for a host at `https://app.example.com` with the default prefix: `https://app.example.com/admin/callback`
+  and `https://app.example.com/admin/silent-callback` to come back to, `https://app.example.com/admin` after a logout;
+- access tokens the bearer can read: `Stellaegis:Issuer:EncryptAccessTokens` to `false`, or the encryption certificate
+  given to the bearer.
+
+The access token stays in the memory of the page, and no refresh token is asked for. A reload goes through the
+issuer and comes back to the same address, without a login page while the session on the issuer lasts. A call made with
+less than 30 seconds of the token left first gets a new one, in a hidden frame. Nothing is renewed on a timer: an
+unattended page does not keep the session open. Once the session has ended, a dialog says so over the current screen, and
+signing in again reopens its address.
+
+Where the platform requires a second factor, a session without one is told to enable it and sign in again. A person who
+holds no right is told so.
+
+The hidden frame needs the cookie of the issuer. With an `Authority` on another site than the host, browsers that block
+third-party cookies withhold it: the session is then said to have ended each time a token runs out.
 
 ## Building it
 
 .NET 10 and Node 22.12 or later. `dotnet build` installs the packages of `ui/` from its lock file and compiles the
 application into `src/Stellaegis.Administration/wwwroot`, which git ignores; each step runs when its inputs changed.
 `npm run lint`, in `ui/`, checks the TypeScript.
+
+The previews of Stellaegis.Access 6.2.0 and Stellaegis.Identity 9.3.0 are on no feed yet. Until they are published, pack
+them from their repositories, cloned beside this one, into a folder of your choice, and name it as a source of the
+restore:
+
+```powershell
+$packages = "$HOME\stellaegis-previews"
+dotnet pack ../access -c Release -p:Version=6.2.0-preview.1 -o $packages
+dotnet pack ../identity -c Release -p:Version=9.3.0-preview.1 -o $packages
+$env:RestoreAdditionalProjectSources = $packages
+dotnet build
+```
 
 TypeScript stays on 6.0 until `typescript-eslint` accepts 7.
 

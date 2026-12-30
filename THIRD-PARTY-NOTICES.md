@@ -11,12 +11,14 @@ the application names:
 | --- | --- | --- |
 | React | MIT | <https://github.com/facebook/react> |
 | Fluent UI React v9 | MIT | <https://github.com/microsoft/fluentui> |
+| oidc-client-ts | Apache-2.0 | <https://github.com/authts/oidc-client-ts> |
 
 The package references the packages below, which NuGet installs alongside it:
 
 | Component | License (SPDX) | Project |
 | --- | --- | --- |
 | Stellaegis.Primitives, Stellaegis.Primitives.Hosting | MIT | <https://github.com/Stellaegis/Stellaegis.Primitives> |
+| Stellaegis.Access, Stellaegis.Access.AspNetCore | MIT | <https://github.com/Stellaegis/Stellaegis.Access> |
 | Microsoft.Extensions.\* | MIT | <https://github.com/dotnet> |
 
 It uses the ASP.NET Core shared framework, which the host already has. The tools that build and test it — TypeScript,

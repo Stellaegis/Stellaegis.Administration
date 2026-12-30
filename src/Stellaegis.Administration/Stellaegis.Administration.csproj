@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <PackageReference Include="Stellaegis.Primitives.Hosting" />
+    <PackageReference Include="Stellaegis.Access.AspNetCore" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" Visible="false" />
     <InternalsVisibleTo Include="Stellaegis.Administration.Tests" />
@@ -26,6 +27,8 @@
 
   <ItemGroup>
     <UiSource Include="$(UiRoot)src\**;$(UiRoot)package.json;$(UiRoot)package-lock.json;$(UiRoot)tsconfig.json;$(UiRoot)vite.config.ts" />
+    <!-- What the previous build left: its files bear the hash of their content, and this build may replace them. -->
+    <Content Remove="wwwroot\**" />
   </ItemGroup>
 
   <Target Name="InstallUi" Inputs="$(UiRoot)package-lock.json" Outputs="$(UiRoot)node_modules\.package-lock.json">
@@ -36,11 +39,10 @@
     <Exec Command="npm run build" WorkingDirectory="$(UiRoot)" />
   </Target>
 
-  <!-- The files did not exist when the project was evaluated on a fresh clone: they are taken here, once built. The
+  <!-- The files are taken here, once built, never when the project is evaluated: a glob would name the previous ones. The
        manifest names the files the page loads; the assembly reads it, nobody downloads it. -->
   <Target Name="IncludeUi" DependsOnTargets="BuildUi" BeforeTargets="BeforeBuild;AssignTargetPaths;ResolveProjectStaticWebAssets">
     <ItemGroup>
-      <Content Remove="wwwroot\**" />
       <Content Include="wwwroot\**" Exclude="$(UiManifest)" />
       <EmbeddedResource Remove="$(UiManifest)" />
       <EmbeddedResource Include="$(UiManifest)" LogicalName="ui.manifest.json" />

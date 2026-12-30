@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using Stellaegis.Identity;
 using Stellaegis.Identity.AspNetCore;
+using Stellaegis.Issuer;
 using Stellaegis.Primitives;
 using Stellaegis.Primitives.Data;
 using Stellaegis.Primitives.Hosting;
@@ -64,6 +65,16 @@ public static class Install
             Required(await compartments.CreateAsync(SampleFrame.Company, "Acme SA", subject, Installer), "The compartment was not created");
         Required(await services.GetRequiredService<IOperators>().AssignAsync(subject, SampleRoles.SuperAdmin, Installer), "The platform role was not assigned");
         Console.WriteLine($"Administrator {email}: owner of {SampleFrame.Company}, {SampleRoles.SuperAdmin} on the platform.");
+
+        // The client of the screens, its addresses in the configuration (Stellaegis:Issuer:Clients:administration), and the
+        // scope that gives its tokens the audience this host accepts.
+        var issuer = services.GetRequiredService<IssuerCatalog>();
+        var screens = provider.GetRequiredService<IOptions<AdministrationOptions>>().Value;
+        if ((await issuer.GetScopeAsync(screens.Scope)).IsFailure)
+            Required(await issuer.CreateScopeAsync(new ScopeDefinition(screens.Scope, Description: "Administering the platform.")), "The scope was not declared");
+        var client = new ClientDefinition(screens.ClientId, "Administration", ClientKind.Public, Scopes: ["email", "profile", screens.Scope]);
+        Required((await issuer.GetClientAsync(screens.ClientId)).IsFailure ? await issuer.CreateClientAsync(client) : await issuer.UpdateClientAsync(client), "The client was not declared");
+        Console.WriteLine($"Client {screens.ClientId} declared.");
 
         if (token is not null)
         {

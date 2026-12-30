@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Stellaegis.Access;
+using Stellaegis.Access.AspNetCore;
 using Stellaegis.Primitives;
 using Stellaegis.Primitives.Hosting;
 
@@ -20,6 +22,7 @@ public static class AdministrationServiceCollectionExtensions
     /// ...
     /// app.MapStaticAssets();   // the compiled application
     /// app.MapStellaegisAdministration();
+    /// app.MapGroup("/api/admin").MapAdministrationEndpoints();   // beside the administration routes of the modules
     /// </code>
     /// </summary>
     public static IServiceCollection AddStellaegisAdministration(this IServiceCollection services, IConfiguration configuration, string sectionName = AdministrationOptions.SectionName)
@@ -64,9 +67,41 @@ public static class AdministrationEndpointRouteBuilderExtensions
         // Resolved now: a package without its application is said at startup.
         var page = endpoints.ServiceProvider.GetService<AdministrationPage>()
             ?? throw new InvalidOperationException("The administration screens are not registered: call services.AddStellaegisAdministration(configuration).");
-        return endpoints
-            .MapMethods($"{prefix.TrimEnd('/')}/{{**screen:nonfile}}", [HttpMethods.Get, HttpMethods.Head], page.WriteAsync)
-            .AllowAnonymous()
-            .ExcludeFromDescription();
+        var pages = endpoints.MapGroup(prefix.TrimEnd('/')).AllowAnonymous().ExcludeFromDescription();
+        pages.MapMethods("/{**screen:nonfile}", Read, page.WriteAsync);
+        pages.MapMethods("/silent-callback", Read, page.WriteSilentCallbackAsync);
+        return pages;
     }
+
+    /// <summary>
+    /// Maps the one route the screens add to those of the modules, <c>GET me</c>: what the caller may do on the platform,
+    /// for a menu to offer nothing they do not hold. It asks an authenticated caller and no operation: a person who holds
+    /// nothing gets two empty lists. A courtesy — every route decides again.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A module of the base is not registered in this host; the message names it.</exception>
+    public static IEndpointConventionBuilder MapAdministrationEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        Guard.NotNull(endpoints);
+        var registered = endpoints.ServiceProvider.GetStellaegisModules().Select(module => module.Name).ToHashSet(StringComparer.Ordinal);
+        var missing = Base.Where(module => !registered.Contains(module.Name)).Select(module => module.Package).ToList();
+        if (missing.Count > 0)
+            throw new InvalidOperationException($"The administration screens need the whole base, and this host does not register {string.Join(", ", missing)}.");
+
+        return endpoints.MapGet("/me", (HttpContext http, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return http.ReadAccessRightsAsync(cancellationToken);
+        }).RequireAuthorization();
+    }
+
+    private static readonly string[] Read = [HttpMethods.Get, HttpMethods.Head];
+
+    // By name: the screens call the routes of these modules and reference Access alone.
+    private static readonly (string Name, string Package)[] Base =
+    [
+        ("identity", "Stellaegis.Identity"),
+        ("issuer", "Stellaegis.Issuer"),
+        (AccessModule.Name, "Stellaegis.Access"),
+        ("registry", "Stellaegis.Registry"),
+    ];
 }

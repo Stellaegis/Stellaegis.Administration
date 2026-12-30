@@ -13,6 +13,6 @@ export default defineConfig({
     manifest: 'manifest.json',
     // The licenses of what is compiled in travel with it.
     license: { fileName: 'licenses.md' },
-    rolldownOptions: { input: 'src/main.tsx' },
+    rolldownOptions: { input: ['src/main.tsx', 'src/silentCallback.ts'] },
   },
 });

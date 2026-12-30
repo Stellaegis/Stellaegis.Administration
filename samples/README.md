@@ -30,3 +30,10 @@ dotnet run
 
 The installation prints the activation link of the first administrator, to open once the application runs. Run again, it
 changes nothing. The screens are at `https://localhost:7141/admin`; the mails are written to the log.
+
+The shared space requires a second factor: at the first sign-in, the screens send to the account page that enables it,
+with an authenticator application.
+
+The installation also declares the client of the screens. Its addresses are in `appsettings.json`, under
+`Stellaegis:Issuer:Clients:administration`: on another port, change them there, with `Urls`, `Stellaegis:Issuer:Issuer`,
+`Stellaegis:Issuer:Bearer:Authority` and `Stellaegis:Identity:Links:PublicBaseUrl`.

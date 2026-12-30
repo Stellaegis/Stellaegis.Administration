@@ -4,6 +4,12 @@ export type Host = {
   basePath: string;
   /** Where the administration routes are: a path of this host, or the address of another. */
   apiBase: string;
+  /** The issuer: a path of this host, empty at its root, or the address of another. */
+  authority: string;
+  clientId: string;
+  scope: string;
+  /** What the content security policy of the page asks of a style. */
+  nonce: string;
 };
 
 export function readHost(): Host {
