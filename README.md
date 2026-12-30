@@ -22,8 +22,8 @@ var administration = app.MapGroup("/api/admin");
 administration.MapAdministrationEndpoints();     // GET /api/admin/me
 ```
 
-`GET me` tells the screens what the caller may do on the platform, for a menu to offer nothing they do not hold. The host
-refuses to start when Stellaegis.Identity, Stellaegis.Issuer, Stellaegis.Access or Stellaegis.Registry is not registered.
+`GET me` tells the screens what the caller may do on the platform, for a menu to offer nothing they do not hold. It reads
+the rights from Access, in the process of the host or through Stellaegis.Access.Client.
 
 An application that installs the package needs no Node: the application is compiled in it.
 
@@ -59,8 +59,30 @@ signing in again reopens its address.
 Where the platform requires a second factor, a session without one is told to enable it and sign in again. A person who
 holds no right is told so.
 
-The hidden frame needs the cookie of the issuer. With an `Authority` on another site than the host, browsers that block
-third-party cookies withhold it: the session is then said to have ended each time a token runs out.
+## One host or several
+
+The screens, the issuer and the administration routes may each run on a host of its own. Give each a name under one
+domain, and keep the paths: the same addresses then serve one process or several, and only where the names lead changes.
+
+| Name | Serves |
+| --- | --- |
+| `identity.example.com` | the issuer and the pages of the accounts |
+| `admin.example.com/admin` | the screens |
+| `admin.api.example.com/api/admin/…` | the administration routes, which a proxy may send to several services by their path |
+
+```text
+Stellaegis:Administration:Authority = https://identity.example.com
+Stellaegis:Administration:ApiBase   = https://admin.api.example.com/api/admin
+```
+
+- **CORS.** The issuer and the routes are then on another origin than the screens: both accept `https://admin.example.com`,
+  with the headers `Authorization` and `Content-Type`, and without credentials. A browser refuses the sign-in otherwise.
+- **One domain.** The hidden frame that renews the token needs the cookie of the issuer, which a browser sends within one
+  site: `identity.example.com` and `admin.example.com` are one, `identity.example.com` and `admin.example.org` are not.
+  With an issuer on another site, the session is said to have ended each time a token runs out.
+- **Access apart.** The host of the routes asks it with a client of its own, granted `decisions.read` in the shared space.
+
+The example host plays both forms.
 
 ## Building it
 
@@ -74,7 +96,7 @@ restore:
 
 ```powershell
 $packages = "$HOME\stellaegis-previews"
-dotnet pack ../access -c Release -p:Version=6.2.0-preview.1 -o $packages
+dotnet pack ../access -c Release -p:Version=6.2.0-preview.3 -o $packages
 dotnet pack ../identity -c Release -p:Version=9.3.0-preview.1 -o $packages
 $env:RestoreAdditionalProjectSources = $packages
 dotnet build
@@ -84,7 +106,8 @@ TypeScript stays on 6.0 until `typescript-eslint` accepts 7.
 
 ## The example host
 
-`samples/` holds a host that composes the whole base with the screens, on PostgreSQL or on SQL Server:
+`samples/` holds a host that composes the whole base with the screens, in one process or in four, on PostgreSQL or on SQL
+Server:
 [samples/README.md](samples/README.md).
 
 ## License

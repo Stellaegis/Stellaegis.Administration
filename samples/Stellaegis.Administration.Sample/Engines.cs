@@ -44,8 +44,11 @@ public abstract class Engine
         };
     }
 
-    /// <summary>Registers the stores of the four modules, and the services over them.</summary>
-    public abstract void AddStores(IServiceCollection services, IConfiguration configuration);
+    /// <summary>Registers the stores of the accounts, of the issuer and of the registry, and the services over them.</summary>
+    public abstract void AddBackbone(IServiceCollection services, IConfiguration configuration);
+
+    /// <summary>Registers the stores of Access, and the decision over them.</summary>
+    public abstract void AddAccess(IServiceCollection services, IConfiguration configuration);
 
     /// <summary>Creates the database, and the role where the life cycle does not, when they are missing.</summary>
     public abstract Task CreateDatabaseAsync();
@@ -83,11 +86,13 @@ internal sealed class PostgreSqlEngine(NpgsqlConnectionStringBuilder application
         Stellaegis.Registry.PostgreSQL.RegistryDatabase.Value,
     ];
 
-    public override void AddStores(IServiceCollection services, IConfiguration configuration) => services
+    public override void AddBackbone(IServiceCollection services, IConfiguration configuration) => services
         .AddStellaegisIdentityPostgreSQL(configuration)
         .AddStellaegisIssuerPostgreSQL(configuration)
-        .AddStellaegisAccessPostgreSQL(configuration)
         .AddStellaegisRegistryPostgreSQL(configuration);
+
+    public override void AddAccess(IServiceCollection services, IConfiguration configuration) => services
+        .AddStellaegisAccessPostgreSQL(configuration);
 
     public override async Task CreateDatabaseAsync()
     {
@@ -118,11 +123,13 @@ internal sealed class SqlServerEngine(SqlConnectionStringBuilder application, Sq
         Stellaegis.Registry.SqlServer.RegistryDatabase.Value,
     ];
 
-    public override void AddStores(IServiceCollection services, IConfiguration configuration) => services
+    public override void AddBackbone(IServiceCollection services, IConfiguration configuration) => services
         .AddStellaegisIdentitySqlServer(configuration)
         .AddStellaegisIssuerSqlServer(configuration)
-        .AddStellaegisAccessSqlServer(configuration)
         .AddStellaegisRegistrySqlServer(configuration);
+
+    public override void AddAccess(IServiceCollection services, IConfiguration configuration) => services
+        .AddStellaegisAccessSqlServer(configuration);
 
     public override async Task CreateDatabaseAsync()
     {

@@ -14,4 +14,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The sign-in**: a public client with a code and PKCE, the token in memory, renewed on demand while the session lasts. A
   session without the second factor the platform requires, a person without rights and a session that has ended are each
   told so.
-- `MapAdministrationEndpoints`: `GET me`, what the caller may do on the platform.
+- `MapAdministrationEndpoints`: `GET me`, what the caller may do on the platform, read from Access in the process of the
+  host or over HTTP.
+- **The screens, the issuer and the routes on hosts of their own**, under one domain: `Authority` and `ApiBase`.

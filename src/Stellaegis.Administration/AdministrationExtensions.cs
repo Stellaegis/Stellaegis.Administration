@@ -78,14 +78,12 @@ public static class AdministrationEndpointRouteBuilderExtensions
     /// for a menu to offer nothing they do not hold. It asks an authenticated caller and no operation: a person who holds
     /// nothing gets two empty lists. A courtesy — every route decides again.
     /// </summary>
-    /// <exception cref="InvalidOperationException">A module of the base is not registered in this host; the message names it.</exception>
+    /// <exception cref="InvalidOperationException">This host can read no right: it holds Access neither in process nor over HTTP.</exception>
     public static IEndpointConventionBuilder MapAdministrationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         Guard.NotNull(endpoints);
-        var registered = endpoints.ServiceProvider.GetStellaegisModules().Select(module => module.Name).ToHashSet(StringComparer.Ordinal);
-        var missing = Base.Where(module => !registered.Contains(module.Name)).Select(module => module.Package).ToList();
-        if (missing.Count > 0)
-            throw new InvalidOperationException($"The administration screens need the whole base, and this host does not register {string.Join(", ", missing)}.");
+        if (endpoints.ServiceProvider.GetRequiredService<IServiceProviderIsService>().IsService(typeof(IAccessRights)) is false)
+            throw new InvalidOperationException("GET me reads the rights of the caller, and this host has no Access: register Stellaegis.Access.PostgreSQL or .SqlServer to hold it, or Stellaegis.Access.Client to ask it.");
 
         return endpoints.MapGet("/me", (HttpContext http, CancellationToken cancellationToken) =>
         {
@@ -95,13 +93,4 @@ public static class AdministrationEndpointRouteBuilderExtensions
     }
 
     private static readonly string[] Read = [HttpMethods.Get, HttpMethods.Head];
-
-    // By name: the screens call the routes of these modules and reference Access alone.
-    private static readonly (string Name, string Package)[] Base =
-    [
-        ("identity", "Stellaegis.Identity"),
-        ("issuer", "Stellaegis.Issuer"),
-        (AccessModule.Name, "Stellaegis.Access"),
-        ("registry", "Stellaegis.Registry"),
-    ];
 }

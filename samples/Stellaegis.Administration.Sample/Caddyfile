@@ -1,0 +1,51 @@
+# The names of the example under one domain, in front of one process or of four: only the four addresses below change.
+#
+#   SAMPLE_DOMAIN   the domain; the machine resolves identity., admin., admin.api. and access.api. under it
+#   SAMPLE_PORT     the port the names are served on, 443 unless given
+#   AUTHORITY, SCREENS, ROUTES, ACCESS   where each part listens; localhost:7150, one process for all, unless given
+{
+	admin off
+	auto_https disable_redirects
+	persist_config off
+}
+
+https://identity.{$SAMPLE_DOMAIN}:{$SAMPLE_PORT:443} {
+	tls internal
+	reverse_proxy {$AUTHORITY:localhost:7150}
+}
+
+https://admin.{$SAMPLE_DOMAIN}:{$SAMPLE_PORT:443} {
+	tls internal
+	handle /admin* {
+		reverse_proxy {$SCREENS:localhost:7150}
+	}
+	handle /_content/* {
+		reverse_proxy {$SCREENS:localhost:7150}
+	}
+	handle {
+		respond 404
+	}
+}
+
+# The routes of several services meet under this name, told apart by their path: a deployment that separates the
+# accounts from the registry sends /api/admin/identity/* and /api/admin/registry/* to two addresses here.
+https://admin.api.{$SAMPLE_DOMAIN}:{$SAMPLE_PORT:443} {
+	tls internal
+	handle /api/admin/* {
+		reverse_proxy {$ROUTES:localhost:7150}
+	}
+	handle {
+		respond 404
+	}
+}
+
+# Called by the other processes, never by a browser: in a deployment, this name leads to a private address.
+https://access.api.{$SAMPLE_DOMAIN}:{$SAMPLE_PORT:443} {
+	tls internal
+	handle /api/access/* {
+		reverse_proxy {$ACCESS:localhost:7150}
+	}
+	handle {
+		respond 404
+	}
+}

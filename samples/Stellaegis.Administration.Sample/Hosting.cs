@@ -56,8 +56,7 @@ public static class Callers
 /// <summary>
 /// Where the effective rights the registry computes go: the projection of Access, in the same process. One
 /// class, one line per method — the two ports have the same shape on purpose; each right carries whether its
-/// operation requires a second factor, which Access asks the session for. A host whose decision point runs apart
-/// implements the same five methods on the projection routes of Access.
+/// operation requires a second factor, which Access asks the session for.
 /// </summary>
 public sealed class AccessRightsSink(IAccessProjection projection) : IRightsSink
 {
@@ -75,6 +74,37 @@ public sealed class AccessRightsSink(IAccessProjection projection) : IRightsSink
 
     public Task RemoveSubjectAsync(string subject, CancellationToken cancellationToken = default)
         => projection.RemoveSubjectAsync(AccessSubject.Person(subject), cancellationToken);
+}
+
+/// <summary>The same five methods on the projection routes of Access, when it runs in a process apart.</summary>
+public sealed class HttpRightsSink(HttpClient access) : IRightsSink
+{
+    public Task ReplaceMembershipsAsync(string subject, IReadOnlyCollection<Compartment> compartments, CancellationToken cancellationToken = default)
+        => PutAsync($"memberships/{Uri.EscapeDataString(subject)}", compartments.Select(compartment => compartment.Value), cancellationToken);
+
+    public Task ReplaceUserGrantsAsync(string subject, Compartment compartment, IReadOnlyCollection<OperationGrant> grants, CancellationToken cancellationToken = default)
+        => PutAsync($"user-grants/{Uri.EscapeDataString(subject)}/{compartment.Value}", grants.Select(grant => new AccessGrant(grant.Operation, grant.RequiresSecondFactor)), cancellationToken);
+
+    public Task ReplaceAdminGrantsAsync(string subject, IReadOnlyCollection<OperationGrant> grants, CancellationToken cancellationToken = default)
+        => PutAsync($"admin-grants/{Uri.EscapeDataString(subject)}", grants.Select(grant => new AccessGrant(grant.Operation, grant.RequiresSecondFactor)), cancellationToken);
+
+    public Task RemoveCompartmentAsync(Compartment compartment, CancellationToken cancellationToken = default)
+        => DeleteAsync($"compartments/{compartment.Value}", cancellationToken);
+
+    public Task RemoveSubjectAsync(string subject, CancellationToken cancellationToken = default)
+        => DeleteAsync($"subjects/persons/{Uri.EscapeDataString(subject)}", cancellationToken);
+
+    private async Task PutAsync<T>(string path, IEnumerable<T> snapshot, CancellationToken cancellationToken)
+    {
+        using var response = await access.PutAsJsonAsync(path, snapshot, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private async Task DeleteAsync(string path, CancellationToken cancellationToken)
+    {
+        using var response = await access.DeleteAsync(path, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
 }
 
 /// <summary>
@@ -133,7 +163,7 @@ public sealed class LoggingMailer(ILogger<LoggingMailer> logger) : IIdentityMail
 }
 
 /// <summary>
-/// The bus of the example: a single process, so an event is handed to its subscribers straight away. This is where
+/// The bus of the example: an event is handed to its subscribers straight away, in the process that publishes it. This is where
 /// the host wires the four packages together, as the doctrine asks of a host — a module subscribes to nothing, it
 /// offers explicit operations the host calls:
 /// <list type="bullet">

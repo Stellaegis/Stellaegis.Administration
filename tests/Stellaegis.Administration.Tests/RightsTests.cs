@@ -68,27 +68,31 @@ public sealed class RightsTests
     }
 
     [Fact]
-    public async Task A_host_without_the_whole_base_does_not_start_and_the_message_names_what_is_missing()
+    public async Task A_host_without_the_other_modules_serves_the_route()
     {
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync(wholeBase: false));
+        // Access may run apart, and so may the accounts, the issuer and the registry: the route needs the rights alone.
+        await using var app = await StartAsync();
 
-        Assert.Contains("Stellaegis.Identity, Stellaegis.Issuer, Stellaegis.Registry", refused.Message);
-        Assert.DoesNotContain("Stellaegis.Access,", refused.Message);
+        Assert.Equal(["access"], app.Services.GetStellaegisModules().Select(module => module.Name));
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(app, "jane")).StatusCode);
     }
 
-    private static async Task<WebApplication> StartAsync(bool wholeBase = true)
+    [Fact]
+    public async Task A_host_that_can_read_no_right_does_not_start_and_the_message_says_what_to_register()
+    {
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync(access: false));
+
+        Assert.Contains("Stellaegis.Access.Client", refused.Message);
+    }
+
+    private static async Task<WebApplication> StartAsync(bool access = true)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddStellaegisFrame(ApplicationFrame.SingleCompartment(Compartment.Parse("acme")).WithSharedSpace());
-        builder.Services.AddStellaegisAccessInMemory();
+        if (access)
+            builder.Services.AddStellaegisAccessInMemory();
         builder.Services.AddStellaegisAdministration(_ => { });
-        if (wholeBase)
-        {
-            builder.Services.AddStellaegisModule(ModuleDeclaration.WithoutCompartments<Identity>());
-            builder.Services.AddStellaegisModule(ModuleDeclaration.WithoutCompartments<Issuer>());
-            builder.Services.AddStellaegisModule(ModuleDeclaration.WithoutCompartments<Registry>());
-        }
         builder.Services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, HeaderScheme>("Test", _ => { });
         builder.Services.AddAuthorization();
         var app = builder.Build();
@@ -132,10 +136,4 @@ public sealed class RightsTests
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
         }
     }
-
-    private sealed class Identity : IStellaegisModule { public static string Name => "identity"; }
-
-    private sealed class Issuer : IStellaegisModule { public static string Name => "issuer"; }
-
-    private sealed class Registry : IStellaegisModule { public static string Name => "registry"; }
 }

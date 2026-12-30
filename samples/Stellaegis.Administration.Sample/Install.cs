@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using Stellaegis.Access;
 using Stellaegis.Identity;
 using Stellaegis.Identity.AspNetCore;
 using Stellaegis.Issuer;
@@ -75,6 +76,16 @@ public static class Install
         var client = new ClientDefinition(screens.ClientId, "Administration", ClientKind.Public, Scopes: ["email", "profile", screens.Scope]);
         Required((await issuer.GetClientAsync(screens.ClientId)).IsFailure ? await issuer.CreateClientAsync(client) : await issuer.UpdateClientAsync(client), "The client was not declared");
         Console.WriteLine($"Client {screens.ClientId} declared.");
+
+        // What the other processes call Access with, when it runs apart: a client of their own, which Access lets ask a
+        // decision and write what the registry computes. Its secret is in the configuration, beside the addresses above.
+        if ((await issuer.GetScopeAsync("access")).IsFailure)
+            Required(await issuer.CreateScopeAsync(new ScopeDefinition("access", Description: "Asking Access, between services.")), "The scope of Access was not declared");
+        var backbone = new ClientDefinition("administration_services", "Administration services", ClientKind.Confidential, Scopes: ["access"]);
+        Required((await issuer.GetClientAsync(backbone.ClientId)).IsFailure ? await issuer.CreateClientAsync(backbone) : await issuer.UpdateClientAsync(backbone), "The client of the services was not declared");
+        await services.GetRequiredService<IAccessProjection>().ReplaceClientGrantsAsync(backbone.ClientId, Space.Shared,
+            [AccessOperations.DecisionsRead.Identity, AccessOperations.GrantsRead.Identity, AccessOperations.GrantsWrite.Identity]);
+        Console.WriteLine($"Client {backbone.ClientId} declared.");
 
         if (token is not null)
         {

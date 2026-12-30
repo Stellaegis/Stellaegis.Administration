@@ -1,12 +1,15 @@
-// The example host of Stellaegis.Administration: the base of the family — accounts, issuer, access, registry — composed
-// in one process, on PostgreSQL or on SQL Server, with the administration screens over it. One compartment, the company,
-// and the shared space the platform is administered from. samples/README.md says how to play it.
+// The example host of Stellaegis.Administration: the base of the family — accounts, issuer, access, registry — with the
+// administration screens over it, on PostgreSQL or on SQL Server, in one process or in four (Topology.cs). One
+// compartment, the company, and the shared space the platform is administered from. samples/README.md says how to play it.
 //
 //   dotnet run -- install --admin-email admin@acme.test     the database, the schemas, the roles, the first administrator
 //   dotnet run                                              verifies the schemas, then serves
 
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Stellaegis.Access.AspNetCore;
+using Stellaegis.Access.Client;
 using Stellaegis.Administration;
 using Stellaegis.Administration.Sample;
 using Stellaegis.Identity;
@@ -25,74 +28,134 @@ using Stellaegis.Registry.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 var engine = Engine.From(builder.Configuration);
+var parts = Topology.From(builder.Configuration);
+var installs = args is ["install", ..];
 
-// What the installation and the application share: the frame, the four modules on the engine, and the rights the
-// registry computes projected into Access.
+// The accounts, the issuer and the registry write together — an account blocked is deactivated in the registry, its
+// tokens revoked —: the authority and the routes hold the three, over the same schemas.
+var backbone = installs || (parts & (Parts.Authority | Parts.Routes)) != 0;
+var access = installs || parts.HasFlag(Parts.Access);
+
 builder.Services.AddStellaegisFrame(SampleFrame.Value);
-engine.AddStores(builder.Services, builder.Configuration);
-builder.Services.AddStellaegisRightsSink<AccessRightsSink>();
 builder.Services.AddStellaegisAdministration(builder.Configuration);
+if (backbone)
+    engine.AddBackbone(builder.Services, builder.Configuration);
+if (access)
+    engine.AddAccess(builder.Services, builder.Configuration);
 
-if (args is ["install", ..])
+// The rights the registry computes go to Access, and its decisions come from it: here, or over HTTP under a token.
+if (backbone && access)
+    builder.Services.AddStellaegisRightsSink<AccessRightsSink>();
+else if (backbone)
+{
+    builder.Services.AddStellaegisIssuerM2M(builder.Configuration);
+    builder.Services.AddStellaegisAccessClient(builder.Configuration).AddM2MToken("access");
+    builder.Services.AddStellaegisHttpClient<HttpRightsSink, HttpRightsSink, AccessClientOptions>(builder.Configuration, AccessClientOptions.SectionName).AddM2MToken("access");
+    builder.Services.RemoveAll<IRightsSink>();
+    builder.Services.AddScoped<IRightsSink>(services => services.GetRequiredService<HttpRightsSink>());
+}
+
+if (installs)
 {
     await using var installation = builder.Build();
     return await Install.RunAsync(engine, installation.Services, args[1..]);
 }
 
-builder.Services.AddStellaegisRequestContext(context => context.ActorFrom(Callers.PersonOrClient).ViaFromClaim("act"));
+if (backbone || access)
+{
+    builder.Services.AddStellaegisRequestContext(context => context.ActorFrom(Callers.PersonOrClient).ViaFromClaim("act"));
+    builder.Services.AddStellaegisBearer(builder.Configuration);
+    builder.Services.AddStellaegisAccessPolicies();
+}
 
-builder.Services.AddStellaegisIdentityCookie();
-builder.Services.AddStellaegisIdentityPages(builder.Configuration);
-builder.Services.AddStellaegisIdentityAdministration();
-builder.Services.AddStellaegisLocalBlockedUsersSource();
-builder.Services.AddStellaegisIdentityAdmission(builder.Configuration);
+if (backbone)
+{
+    builder.Services.AddStellaegisLocalBlockedUsersSource();
+    builder.Services.AddStellaegisIdentityAdmission(builder.Configuration);
+    builder.Services.AddStellaegisIssuerAdmission(builder.Configuration);
+    builder.Services.AddStellaegisRegistryIdentity();
+    builder.Services.AddSingleton<IIdentityMailer, LoggingMailer>();
+    builder.Services.AddSingleton<IEventPublisher, SampleEventPublisher>();
+}
 
-builder.Services.AddStellaegisIssuerAdministration();
-builder.Services.AddStellaegisIssuerAdmission(builder.Configuration);
-builder.Services.AddStellaegisIssuerPages(builder.Configuration);
-builder.Services.AddStellaegisBearer(builder.Configuration);
+if (parts.HasFlag(Parts.Authority))
+{
+    builder.Services.AddStellaegisIdentityCookie();
+    builder.Services.AddStellaegisIdentityPages(builder.Configuration);
+    builder.Services.AddStellaegisIssuerPages(builder.Configuration);
+    builder.Services.AddAuthentication(options =>
+        {
+            options.DefaultScheme = SampleSchemes.Name;
+            options.DefaultAuthenticateScheme = SampleSchemes.Name;
+            options.DefaultChallengeScheme = SampleSchemes.Name;
+        })
+        .AddPolicyScheme(SampleSchemes.Name, SampleSchemes.Name, scheme => scheme.ForwardDefaultSelector = SampleSchemes.Select);
+}
 
-builder.Services.AddStellaegisAccessPolicies();
-
-builder.Services.AddStellaegisRegistryAdministration();
-builder.Services.AddStellaegisRegistryIdentity();
-
-builder.Services.AddAuthentication(options =>
-    {
-        options.DefaultScheme = SampleSchemes.Name;
-        options.DefaultAuthenticateScheme = SampleSchemes.Name;
-        options.DefaultChallengeScheme = SampleSchemes.Name;
-    })
-    .AddPolicyScheme(SampleSchemes.Name, SampleSchemes.Name, scheme => scheme.ForwardDefaultSelector = SampleSchemes.Select);
-
-builder.Services.AddSingleton<IIdentityMailer, LoggingMailer>();
-builder.Services.AddSingleton<IEventPublisher, SampleEventPublisher>();
+if (parts.HasFlag(Parts.Routes))
+{
+    builder.Services.AddStellaegisIdentityAdministration();
+    builder.Services.AddStellaegisIssuerAdministration();
+    builder.Services.AddStellaegisRegistryAdministration();
+}
 
 builder.Services.AddRequestLocalization(options => options
     .SetDefaultCulture("fr")
     .AddSupportedCultures("fr", "en")
     .AddSupportedUICultures("fr", "en"));
 
+// The screens call the issuer and the routes from their own origin, with a bearer token and never a cookie: these two
+// accept the origins the configuration names, and no other.
+var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy => policy
+    .WithOrigins(origins)
+    .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
+    .WithHeaders("Authorization", "Content-Type")));
+
+// Behind the proxy that serves the names, on this machine: the address and the scheme the browser asked are the ones it tells.
+builder.Services.Configure<ForwardedHeadersOptions>(options => options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+
 var app = builder.Build();
 
-await app.Services.VerifyStellaegisDatabasesAsync();
+if (backbone || access)
+    await app.Services.VerifyStellaegisDatabasesAsync();
 
+app.UseForwardedHeaders();
 app.UseRequestLocalization();
 app.MapStaticAssets();   // the files of the identity pages, and the compiled application of the administration
-app.UseAuthentication();
-app.UseWhen(context => !context.Request.Path.StartsWithSegments("/connect"), door => door.UseStellaegisActorAdmission());
-app.UseAuthorization();
+app.UseCors();
+if (backbone || access)
+    app.UseAuthentication();
+if (backbone)
+    app.UseWhen(context => !context.Request.Path.StartsWithSegments("/connect"), door => door.UseStellaegisActorAdmission());
+if (backbone || access)
+    app.UseAuthorization();
 
-app.MapStellaegisIdentityPages();
-app.MapStellaegisIssuer();
+if (parts.HasFlag(Parts.Authority))
+{
+    app.MapStellaegisIdentityPages();
+    app.MapStellaegisIssuer();
+}
 
-var administration = app.MapGroup("/api/admin");
-administration.MapIdentityAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
-administration.MapIssuerAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
-administration.MapRegistryAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
-administration.MapAdministrationEndpoints();   // /api/admin/me
+if (parts.HasFlag(Parts.Screens))
+    app.MapStellaegisAdministration();   // /admin
 
-app.MapStellaegisAdministration();   // /admin
+if (parts.HasFlag(Parts.Routes))
+{
+    var administration = app.MapGroup("/api/admin");
+    administration.MapIdentityAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
+    administration.MapIssuerAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
+    administration.MapRegistryAdminEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
+    administration.MapAdministrationEndpoints();   // /api/admin/me
+}
+
+// Access answers over HTTP where somebody else asks it: apart from the others, never beside them.
+if (parts == Parts.Access)
+{
+    var decisions = app.MapGroup("/api");
+    decisions.MapAccessDecisionEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
+    decisions.MapAccessProjectionEndpoints().RequireAuthorizationPerOperation(operation => operation.ToString());
+}
 
 app.Run();
 return 0;
