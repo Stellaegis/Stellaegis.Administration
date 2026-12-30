@@ -12,6 +12,8 @@ export type Request = {
   expiresAt: string;
   validatedBy: string | null;
   rejectedBy: string | null;
+  /** When its author spent it, once validated: the link of an invitation collected. */
+  consumedAt: string | null;
   /** What the role would be. */
   definition: RoleDefinition | null;
   /** Who would be invited to administer the platform. */
@@ -32,3 +34,7 @@ export function isReadable({ kind, definition, invitation }: Pick<Request, 'kind
 }
 
 export const isOpen = (request: Request, now: Date) => !request.validatedBy && !request.rejectedBy && new Date(request.expiresAt) > now;
+
+/** Whether it is an invitation agreed to, whose author has yet to collect the link and hand it over. */
+export const isToCollect = ({ invitation, validatedBy, rejectedBy, consumedAt, expiresAt }: Request, now: Date) =>
+  invitation?.delivery === 'hand' && !!validatedBy && !rejectedBy && !consumedAt && new Date(expiresAt) > now;

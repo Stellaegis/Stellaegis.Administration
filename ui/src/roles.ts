@@ -72,6 +72,12 @@ export function byApplication<T extends { application: string | null }>(items: T
     .map((application) => ({ application, items: items.filter((item) => item.application === application) }));
 }
 
+/** The roles of the platform that who holds these may give. */
+export function givenBy(held: string[], roles: Role[]): Role[] {
+  const lists = roles.filter(({ name }) => held.includes(name)).map(({ assignable }) => assignable);
+  return roles.filter(({ name, scope }) => scope === 'platform' && lists.some((list) => list.platform || list.roles.includes(name)));
+}
+
 /** What a definition changes in a role, application by application; everything is added to a role that does not exist. */
 export function changesIn(proposed: Permission[], current: Permission[], nameOf: (application: string) => string) {
   const has = (list: Permission[], one: Permission) => list.some(({ application, operation }) => application === one.application && operation === one.operation);

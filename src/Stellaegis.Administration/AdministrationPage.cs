@@ -63,6 +63,7 @@ internal sealed class AdministrationPage
             settings.Scope,
             settings.ApplicationName,
             LogoUrl = AddressOf(settings.LogoPath),
+            settings.HandDelivery,
             settings.AccentColor,
             Nonce = nonce,
         }, Json);

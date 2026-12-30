@@ -22,6 +22,7 @@ const RENEW_BEFORE_SECONDS = 30;
  */
 export class Session {
   readonly accountUrl: string;
+  readonly invitationUrl: string;
 
   private readonly basePath: string;
   private readonly manager: UserManager;
@@ -31,6 +32,7 @@ export class Session {
     const application = window.location.origin + host.basePath;
     const authority = new URL(host.authority || '/', window.location.origin).href.replace(/\/$/, '');
     this.accountUrl = `${authority}/account`;
+    this.invitationUrl = `${authority}/invitation`;
     this.basePath = host.basePath;
     this.manager = new UserManager({
       authority,

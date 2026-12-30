@@ -11,6 +11,8 @@ export type Host = {
   /** The name of the application administered, when the host gives one. */
   applicationName: string | null;
   logoUrl: string | null;
+  /** Whether the host of the routes lets an invitation be handed over. */
+  handDelivery: boolean;
   /** `#rrggbb`: the theme is drawn from it. */
   accentColor: string;
   /** What the content security policy of the page asks of a style. */

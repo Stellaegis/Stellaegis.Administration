@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useAdministration } from './administration';
 import { Confirm, type Question } from './Confirm';
 import { Notice } from './Notice';
-import { decide, listRequests, namesIn } from './pendingActs';
+import { decide, listRequests, namesOf } from './pendingActs';
 import { ProposedRole } from './ProposedRole';
 import { isReadable, type Request } from './request';
 import { readRoleNames } from './roleNames';
@@ -38,7 +38,7 @@ export function Requests() {
 
   const requests = useLoad('requests', async (signal) => {
     const [open, known] = await Promise.all([listRequests(api, signal), readRoleNames({ api, rights }, texts, signal)]);
-    return { open, known, names: may('users.read') ? await namesIn(api, open, signal) : new Map<string, string>() };
+    return { open, known, names: may('users.read') ? await namesOf(api, open.flatMap(({ subject, proposedBy }) => [subject ?? '', proposedBy]), signal) : new Map<string, string>() };
   });
 
   let content;

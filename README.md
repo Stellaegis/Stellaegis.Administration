@@ -3,8 +3,8 @@
 The administration screens of an application built on the Stellaegis base — its accounts, compartments, roles and
 permissions —, a React application compiled into a package the host mounts.
 
-> Nothing is released yet. Three screens are written: the people and what is done to them, the requests that wait for a
-> second administrator, and the relay the mails leave by. The other screens follow.
+> Nothing is released yet. Four screens are written: the people and what is done to them, the invitations to administer, the
+> requests that wait for a second administrator, and the relay the mails leave by. The other screens follow.
 
 The screens call the administration routes of Stellaegis.Identity, Stellaegis.Issuer, Stellaegis.Registry and
 Stellaegis.Messaging with a token of the host's own issuer, and Stellaegis.Access decides every call.
@@ -21,7 +21,7 @@ app.MapStellaegisAdministration();   // under /admin, or the prefix given
 
 var administration = app.MapGroup("/api/admin").OfApplication(BaseApplication.Code).RequireAuthorizationPerPermission();
 ...                                              // the administration routes of the modules
-administration.MapRegistryInvitationEndpoints(); // optional: the invitations, those of the operators included
+administration.MapRegistryInvitationEndpoints(); // among them the invitations, which have a screen
 administration.MapAdministrationEndpoints();     // GET /api/admin/me
 ```
 
@@ -48,6 +48,7 @@ read from the request, and nothing is compiled for one host.
 | `ApplicationName` | none | The name of the application, beside the logo and in the title of the page |
 | `LogoPath` | none | The logo, in the header: a path of this host or an address |
 | `FaviconPath` | none | The icon of the browser tab: a path of this host or an address |
+| `HandDelivery` | `false` | Whether the link of an invitation may be handed over beside being sent: as `Stellaegis:Registry:Invitations:HandDelivery` says on the host of the routes |
 | `AccentColor` | `#2f5f8f` | The color of the buttons, the links and the selection, as `#rrggbb` |
 | `StylesheetPath` | none | A stylesheet of the host: a path of this host or an address |
 
@@ -75,6 +76,7 @@ The menu names the screens the person may open, and no other; the address of ano
 | Screen | Opens with | Shows |
 | --- | --- | --- |
 | `people` | `users.read` | The accounts, 50 at a time, found by the beginning of any word of their name or e-mail, whatever the accents. The record of a person: their account, and the roles they hold on the platform (`operators.read`) and in the application (`memberships.read`), by the titles `roles.read` gives, and the applications they have open (`tokens.read`) |
+| `invitations` | `operators.read` | Who is invited to administer, from the request to the acceptance. With `operators.grant` and `roles.read`, somebody is invited: an address and the roles they will hold. With `operators.revoke`, an invitation not accepted yet is withdrawn |
 | `requests` | `operators.read` | What waits for a second administrator: a role of the platform given, above all. With `validations.decide`, a request is validated or refused by somebody else than its author, who may only withdraw it. A role to create or change is shown whole — what it allows in each application, what the change adds and takes away, the roles it gives —, an operator to invite with their address and roles. A request the screen cannot read is not validated there |
 | `mail` | `messaging.read` | The relay the platform sends its mails by: its server, its account, the sender. With `messaging.write`, it is set, removed, and tried by a message whose answer from the server is shown as it is. A relay deployed with the host is shown and tried, not changed |
 
@@ -105,6 +107,16 @@ The menu names the screens the person may open, and no other; the address of ano
 
 The screens need the routes of Stellaegis.Identity 9.4.0, Stellaegis.Issuer 5.8.0 and Stellaegis.Registry 8.0.0, and
 Stellaegis.Access 7.0.0.
+
+### Inviting an administrator
+
+- **The roles offered** are those of the platform that the roles of the caller let them give, by application when several have some.
+- **A second administrator decides first**, in `requests`. Until then nothing leaves, and no link exists.
+- **Sent**, the default: the mail leaves once the request is validated.
+- **Handed over**, where the host allows it: once the request is validated, its author alone gets the link from the screen, once.
+  The registry keeps no copy of it; lost, it is replaced by a new invitation. The person verifies their address from their
+  account before they accept, since no mail has proven it.
+- **The link** opens `/invitation` of Stellaegis.Identity.Server, on the host of the issuer.
 
 ### The relay
 

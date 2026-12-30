@@ -45,6 +45,7 @@ dotnet run -- validate <act-id>                 # or with --reject
 
 The act records the account of the system that ran the verb. The application, already running, sees the right once the rights
 it keeps are read again. An operator invited is sent their mail by the verb itself.
+An invitation may also be handed over: its author gets the link in "Invitations", once it is validated.
 
 ## The applications
 

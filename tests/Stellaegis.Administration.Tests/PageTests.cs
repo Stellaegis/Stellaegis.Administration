@@ -28,6 +28,7 @@ public sealed partial class PageTests
 
         Assert.Equal("/admin", host.GetProperty("basePath").GetString());
         Assert.Equal("/api/admin", host.GetProperty("apiBase").GetString());
+        Assert.False(host.GetProperty("handDelivery").GetBoolean());
     }
 
     [Fact]
@@ -50,6 +51,14 @@ public sealed partial class PageTests
         var host = await HostOfAsync(app, "/t/acme/admin/members");
 
         Assert.Equal("/t/acme/admin", host.GetProperty("basePath").GetString());
+    }
+
+    [Fact]
+    public async Task The_screens_are_told_that_an_invitation_may_be_handed_over()
+    {
+        await using var app = await StartAsync(app => app.MapStellaegisAdministration(), options => options.HandDelivery = true);
+
+        Assert.True((await HostOfAsync(app, "/admin")).GetProperty("handDelivery").GetBoolean());
     }
 
     [Fact]

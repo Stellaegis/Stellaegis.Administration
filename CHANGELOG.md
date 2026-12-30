@@ -22,6 +22,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Stellaegis.Identity 9.4.0 and Stellaegis.Issuer 5.8.0.
 - **The requests**: a role given on the platform, a role made or changed, an operator invited wait for a second administrator,
   who reads what the request would do, then validates or refuses it; its author may withdraw it.
+- **The invitations**: somebody invited to administer, with an address and roles, by a mail or by a link handed over; what is
+  under way listed, and withdrawn. `HandDelivery` of the options offers the second way.
 - **Several applications on one base**: the rights read are those held in the base, and the roles are offered by application.
   It needs Stellaegis.Registry 8.0.0 and Stellaegis.Access 7.0.0.
 - **The sending of mails**: the relay of the platform set, removed and tried from a screen, with the answer of the server.

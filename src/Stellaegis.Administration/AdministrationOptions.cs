@@ -40,6 +40,12 @@ public sealed class AdministrationOptions : IValidatableOptions
     public string? FaviconPath { get; set; }
 
     /// <summary>
+    /// Whether the screens offer to hand over the link of an invitation, beside sending it: <c>true</c> where the host of the
+    /// routes allows it, by <c>Stellaegis:Registry:Invitations:HandDelivery</c>. <c>false</c> unless given.
+    /// </summary>
+    public bool HandDelivery { get; set; }
+
+    /// <summary>
     /// The color of the buttons, the links and the selection, as <c>#rrggbb</c>. The screens draw their light and dark
     /// themes from it, and darken it where white text could not be read on it. <c>#2f5f8f</c> unless given, the color of
     /// the account pages of Stellaegis.Identity.
