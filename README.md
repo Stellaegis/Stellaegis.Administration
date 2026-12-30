@@ -3,8 +3,8 @@
 The administration screens of an application built on the Stellaegis base — its accounts, compartments, roles and
 permissions —, a React application compiled into a package the host mounts.
 
-> Nothing is released yet: the package serves its page, which signs a person in and reads their rights; no
-> screen follows yet.
+> Nothing is released yet: the package signs a person in, reads their rights and shows the menu they open; the screens
+> behind it are being written.
 
 The screens call the administration routes of Stellaegis.Identity, Stellaegis.Issuer and Stellaegis.Registry with a
 token of the host's own issuer, and Stellaegis.Access decides every call.
@@ -38,6 +38,30 @@ read from the request, and nothing is compiled for one host.
 | `Authority` | this host | The address of the issuer, when it is another host; no trailing slash |
 | `ClientId` | `administration` | The client the screens sign in as |
 | `Scope` | `administration` | The scope whose audience the administration routes accept |
+| `ApplicationName` | none | The name of the application, beside the logo and in the title of the page |
+| `LogoPath` | none | The logo, in the header: a path of this host or an address |
+| `FaviconPath` | none | The icon of the browser tab: a path of this host or an address |
+| `AccentColor` | `#2f5f8f` | The color of the buttons, the links and the selection, as `#rrggbb` |
+| `StylesheetPath` | none | A stylesheet of the host: a path of this host or an address |
+
+## What it looks like
+
+The light and the dark themes are both drawn from `AccentColor`. The color is used as it is where white text can be read on
+it, and darkened otherwise: a bright yellow gives dark yellow buttons. Each person chooses light, dark or the setting of
+their device, which their browser keeps.
+
+The stylesheet comes after the styles of the screens, and redefines the variables of Fluent UI, in one theme or in both:
+
+```css
+.stellaegis-administration { --borderRadiusMedium: 8px; }
+[data-theme="dark"] .stellaegis-administration { --colorNeutralBackground2: #1b1f24; }
+```
+
+The texts are in French and in English: in the language of the person's account when it is one of them, else in the one the
+host chose for the request, else in English.
+
+The menu names the screens the person may open, and no other; the address of another says that access is denied. Under
+768 px, the menu folds behind a button.
 
 ## Signing in
 
@@ -87,9 +111,9 @@ The example host plays both forms.
 
 ## Building it
 
-.NET 10 and Node 22.12 or later. `dotnet build` installs the packages of `ui/` from its lock file and compiles the
+.NET 10 and Node 22.22 or later. `dotnet build` installs the packages of `ui/` from its lock file and compiles the
 application into `src/Stellaegis.Administration/wwwroot`, which git ignores; each step runs when its inputs changed.
-`npm run lint`, in `ui/`, checks the TypeScript.
+In `ui/`, `npm run lint` checks the TypeScript and `npm test` that the text stays readable whatever the accent.
 
 The previews of Stellaegis.Access 6.2.0 and Stellaegis.Identity 9.3.0 are on no feed yet. Until they are published, pack
 them from their repositories, cloned beside this one, into a folder of your choice, and name it as a source of the

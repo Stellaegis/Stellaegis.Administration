@@ -131,6 +131,59 @@ public sealed partial class PageTests
     }
 
     [Fact]
+    public async Task The_name_the_images_the_color_and_the_stylesheet_of_the_host_are_in_the_page_under_its_path_base()
+    {
+        await using var app = await StartAsync(app => app.MapStellaegisAdministration(), options =>
+        {
+            options.ApplicationName = "Acme & Sons";
+            options.LogoPath = "/acme/logo.svg";
+            options.FaviconPath = "https://cdn.acme.test/icon.png";
+            options.AccentColor = "#A4262C";
+            options.StylesheetPath = "/acme/admin.css";
+        }, pathBase: "/app");
+
+        var response = await app.GetTestClient().GetAsync("/app/admin", Ct);
+        var page = await response.Content.ReadAsStringAsync(Ct);
+        var host = await HostOfAsync(app, "/app/admin");
+
+        Assert.Equal("Acme & Sons", host.GetProperty("applicationName").GetString());
+        Assert.Equal("/app/acme/logo.svg", host.GetProperty("logoUrl").GetString());
+        Assert.Equal("#A4262C", host.GetProperty("accentColor").GetString());
+        Assert.Contains("<title>Acme &amp; Sons</title>", page);
+        Assert.Contains("""<link rel="icon" href="https://cdn.acme.test/icon.png">""", page);
+        Assert.Matches("""<body>\s*<link rel="stylesheet" nonce="[^"]+" href="/app/acme/admin.css">\s*<div id="root">""", page);
+        Assert.Contains("img-src 'self' data: https://cdn.acme.test;", PolicyOf(response));
+    }
+
+    [Fact]
+    public async Task A_host_that_says_nothing_of_its_looks_gets_a_name_and_a_color_and_no_file_is_asked()
+    {
+        await using var app = await StartAsync(app => app.MapStellaegisAdministration());
+
+        var page = await app.GetTestClient().GetStringAsync("/admin", Ct);
+        var host = await HostOfAsync(app, "/admin");
+
+        Assert.Contains("<title>Administration</title>", page);
+        Assert.DoesNotContain("<link", page);
+        Assert.Equal(JsonValueKind.Null, host.GetProperty("logoUrl").ValueKind);
+        Assert.Equal("#2f5f8f", host.GetProperty("accentColor").GetString());
+    }
+
+    [Theory]
+    [InlineData("AccentColor", "blue")]
+    [InlineData("AccentColor", "#12345g")]
+    [InlineData("LogoPath", "logo.svg")]
+    [InlineData("FaviconPath", "//cdn.acme.test/icon.png")]
+    [InlineData("StylesheetPath", "javascript:alert(1)")]
+    public async Task Looks_that_cannot_be_drawn_refuse_to_start(string option, string value)
+    {
+        var refused = await Assert.ThrowsAsync<OptionsValidationException>(
+            () => StartAsync(app => app.MapStellaegisAdministration(), options => typeof(AdministrationOptions).GetProperty(option)!.SetValue(options, value)));
+
+        Assert.Contains(option, refused.Message);
+    }
+
+    [Fact]
     public async Task The_renewal_comes_back_to_a_page_of_its_own_the_only_one_its_origin_may_frame()
     {
         await using var app = await StartAsync(app => app.MapStellaegisAdministration());

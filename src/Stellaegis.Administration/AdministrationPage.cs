@@ -10,7 +10,7 @@ namespace Stellaegis.Administration;
 
 /// <summary>
 /// The one page of the application: it loads the compiled script and says, in the page itself, what only the host
-/// knows — where the application is mounted, where the routes and the issuer are. The application is compiled once for
+/// knows — where the application is mounted, where the routes and the issuer are, what it looks like. The application is compiled once for
 /// every host, and carries no address of its own.
 /// </summary>
 /// <remarks>
@@ -40,15 +40,15 @@ internal sealed class AdministrationPage
     }
 
     /// <summary>The page of every screen.</summary>
-    public Task WriteAsync(HttpContext http) => WriteAsync(http, _application, framedBy: "'none'");
+    public Task WriteAsync(HttpContext http) => WriteAsync(http, _application, framed: false);
 
     /// <summary>
     /// The page a renewal comes back to, in a frame the application opened: it hands the answer of the issuer to the
     /// application, and nothing else. The one page of the package that may be framed, by its own origin.
     /// </summary>
-    public Task WriteSilentCallbackAsync(HttpContext http) => WriteAsync(http, _silentCallback, framedBy: "'self'");
+    public Task WriteSilentCallbackAsync(HttpContext http) => WriteAsync(http, _silentCallback, framed: true);
 
-    private Task WriteAsync(HttpContext http, string script, string framedBy)
+    private Task WriteAsync(HttpContext http, string script, bool framed)
     {
         var pathBase = http.Request.PathBase.Value ?? string.Empty;
         var settings = _options.Value;
@@ -57,29 +57,38 @@ internal sealed class AdministrationPage
         var host = JsonSerializer.Serialize(new
         {
             BasePath = pathBase + MountPath(http),
-            ApiBase = settings.ApiBase.StartsWith('/') ? pathBase + settings.ApiBase : settings.ApiBase,
+            ApiBase = AddressOf(settings.ApiBase),
             Authority = settings.Authority ?? pathBase,
             settings.ClientId,
             settings.Scope,
+            settings.ApplicationName,
+            LogoUrl = AddressOf(settings.LogoPath),
+            settings.AccentColor,
             Nonce = nonce,
         }, Json);
 
-        // The sources beyond this host: the issuer and the routes, when they are elsewhere.
+        // The sources beyond this host: the issuer, the routes and the images, when they are elsewhere.
         var issuer = OriginOf(settings.Authority);
         var routes = OriginOf(settings.ApiBase);
+        var images = string.Concat(new[] { OriginOf(settings.LogoPath), OriginOf(settings.FaviconPath) }.Distinct());
         var headers = http.Response.Headers;
         // The page names the files of this version: kept by a browser, it would ask for those of the last one.
         headers.CacheControl = "no-cache";
         headers.Append("Content-Security-Policy",
-            $"default-src 'none'; script-src 'self'; style-src 'nonce-{nonce}'; img-src 'self' data:; font-src 'self'; "
-            + $"connect-src 'self'{issuer}{routes}; frame-src 'self'{issuer}; base-uri 'none'; form-action 'none'; frame-ancestors {framedBy}");
-        headers.XFrameOptions = framedBy == "'none'" ? "DENY" : "SAMEORIGIN";
+            $"default-src 'none'; script-src 'self'; style-src 'nonce-{nonce}'; img-src 'self' data:{images}; font-src 'self'; "
+            + $"connect-src 'self'{issuer}{routes}; frame-src 'self'{issuer}; base-uri 'none'; form-action 'none'; frame-ancestors {(framed ? "'self'" : "'none'")}");
+        headers.XFrameOptions = framed ? "SAMEORIGIN" : "DENY";
         headers.XContentTypeOptions = "nosniff";
         // The callback carries a code in its address.
         headers["Referrer-Policy"] = "no-referrer";
         http.Response.ContentType = "text/html; charset=utf-8";
         if (HttpMethods.IsHead(http.Request.Method))
             return Task.CompletedTask;
+
+        var title = string.IsNullOrEmpty(settings.ApplicationName) ? "Administration" : settings.ApplicationName;
+        var icon = framed || AddressOf(settings.FaviconPath) is not { } favicon ? string.Empty : $"""<link rel="icon" href="{HtmlEncoder.Default.Encode(favicon)}">""";
+        // In the body: the styles of the application are added to the head, and those of the host have to come after them.
+        var stylesheet = framed || AddressOf(settings.StylesheetPath) is not { } styles ? string.Empty : $"""<link rel="stylesheet" nonce="{nonce}" href="{HtmlEncoder.Default.Encode(styles)}">""";
         return http.Response.WriteAsync(
             $$"""
             <!DOCTYPE html>
@@ -87,16 +96,20 @@ internal sealed class AdministrationPage
             <head>
               <meta charset="utf-8">
               <meta name="viewport" content="width=device-width, initial-scale=1">
-              <title>Administration</title>
-              <style nonce="{{nonce}}">body { margin: 0 }</style>
+              <title>{{HtmlEncoder.Default.Encode(title)}}</title>
+              {{icon}}
+              <style nonce="{{nonce}}">:root { color-scheme: light dark } body { margin: 0 }</style>
               <script type="application/json" id="stellaegis-host">{{host}}</script>
               <script type="module" src="{{HtmlEncoder.Default.Encode(pathBase + AssetsPath + script)}}"></script>
             </head>
             <body>
+              {{stylesheet}}
               <div id="root"></div>
             </body>
             </html>
             """, http.RequestAborted);
+
+        string? AddressOf(string? path) => string.IsNullOrEmpty(path) ? null : path.StartsWith('/') ? pathBase + path : path;
     }
 
     private static string OriginOf(string? address)

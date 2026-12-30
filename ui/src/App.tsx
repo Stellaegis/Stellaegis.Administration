@@ -1,31 +1,17 @@
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogSurface,
-  DialogTitle,
-  Spinner,
-  Text,
-  Title1,
-  makeStyles,
-  tokens,
-} from '@fluentui/react-components';
+import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Spinner } from '@fluentui/react-components';
 import type { User } from 'oidc-client-ts';
 import { useCallback, useEffect, useState } from 'react';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
 import type { Api, Rights } from './api';
-import { Notice } from './Notice';
+import type { Host } from './host';
+import { Notice, NoticePage } from './Notice';
+import { accessTo, screens } from './screens';
 import { SessionEnded, type Session } from './session';
-import { texts } from './texts';
+import { Shell } from './Shell';
+import { useTexts } from './texts';
 
-const useStyles = makeStyles({
-  root: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: tokens.spacingVerticalM, padding: tokens.spacingHorizontalL },
-  name: { overflowWrap: 'anywhere' },
-});
-
-export function App({ session, api, user }: { session: Session; api: Api; user: User }) {
-  const styles = useStyles();
+export function App({ host, session, api, user }: { host: Host; session: Session; api: Api; user: User }) {
+  const texts = useTexts();
   const [rights, setRights] = useState<Rights | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
@@ -56,42 +42,72 @@ export function App({ session, api, user }: { session: Session; api: Api; user: 
   }, [readRights]);
 
   const signOut = <Button onClick={() => void session.signOut()}>{texts.signOut}</Button>;
+  const proveSecondFactor = (
+    <>
+      <Button as="a" appearance="primary" href={`${session.accountUrl}/mfa/setup`} target="_blank" rel="noopener">
+        {texts.secondFactorSetUp}
+      </Button>
+      <Button onClick={() => void session.signIn({ again: true })}>{texts.signInAgain}</Button>
+    </>
+  );
 
-  let screen;
+  let page;
   if (!rights) {
-    screen = failure ? (
-      <Notice title={texts.unavailableTitle} body={texts.unavailableBody} detail={failure}>
+    page = failure ? (
+      <NoticePage title={texts.unavailableTitle} body={texts.unavailableBody} detail={failure}>
         <Button appearance="primary" onClick={() => void readRights()}>{texts.retry}</Button>
         {signOut}
-      </Notice>
+      </NoticePage>
     ) : (
       <Spinner label={texts.opening} />
     );
-  } else if (rights.allowed.length === 0 && rights.awaitingSecondFactor.length > 0) {
-    screen = (
-      <Notice title={texts.secondFactorTitle} body={texts.secondFactorBody}>
-        <Button as="a" appearance="primary" href={`${session.accountUrl}/mfa/setup`} target="_blank" rel="noopener">
-          {texts.secondFactorSetUp}
-        </Button>
-        <Button onClick={() => void session.signIn({ again: true })}>{texts.signInAgain}</Button>
-        {signOut}
-      </Notice>
-    );
-  } else if (rights.allowed.length === 0) {
-    screen = <Notice title={texts.noAccessTitle} body={texts.noAccessBody}>{signOut}</Notice>;
   } else {
-    screen = (
-      <main className={styles.root}>
-        <Title1 as="h1">{texts.administration}</Title1>
-        <Text className={styles.name}>{user.profile.name ?? user.profile.email}</Text>
-        {signOut}
-      </main>
-    );
+    const open = screens.filter((screen) => accessTo(screen, rights) === 'allowed');
+    const [first] = open;
+    if (first) {
+      page = (
+        <BrowserRouter basename={host.basePath}>
+          <Shell host={host} session={session} user={user} screens={open}>
+            <Routes>
+              <Route index element={<Navigate to={first.path} replace />} />
+              {screens.map((screen) => {
+                const access = accessTo(screen, rights);
+                return (
+                  <Route
+                    key={screen.path}
+                    path={`${screen.path}/*`}
+                    element={
+                      access === 'allowed' ? (
+                        screen.content
+                      ) : access === 'awaitingSecondFactor' ? (
+                        <Notice title={texts.secondFactorTitle} body={texts.secondFactorBody}>{proveSecondFactor}</Notice>
+                      ) : (
+                        <Notice title={texts.noScreenAccessTitle} body={texts.noScreenAccessBody} />
+                      )
+                    }
+                  />
+                );
+              })}
+              <Route path="*" element={<Notice title={texts.notFoundTitle} body={texts.notFoundBody}><Link to="/">{texts.backToStart}</Link></Notice>} />
+            </Routes>
+          </Shell>
+        </BrowserRouter>
+      );
+    } else if (screens.some((screen) => accessTo(screen, rights) === 'awaitingSecondFactor')) {
+      page = (
+        <NoticePage title={texts.secondFactorTitle} body={texts.secondFactorBody}>
+          {proveSecondFactor}
+          {signOut}
+        </NoticePage>
+      );
+    } else {
+      page = <NoticePage title={texts.noAccessTitle} body={texts.noAccessBody}>{signOut}</NoticePage>;
+    }
   }
 
   return (
     <>
-      {screen}
+      {page}
       <Dialog open={ended} modalType="alert">
         <DialogSurface>
           <DialogBody>

@@ -1,0 +1,8 @@
+/* The stylesheet of the host, over the administration screens: any variable of Fluent UI, in either theme. */
+.stellaegis-administration {
+    --borderRadiusMedium: 8px;
+}
+
+[data-theme="dark"] .stellaegis-administration {
+    --colorNeutralBackground2: #1b1f24;
+}

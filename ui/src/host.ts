@@ -8,6 +8,11 @@ export type Host = {
   authority: string;
   clientId: string;
   scope: string;
+  /** The name of the application administered, when the host gives one. */
+  applicationName: string | null;
+  logoUrl: string | null;
+  /** `#rrggbb`: the theme is drawn from it. */
+  accentColor: string;
   /** What the content security policy of the page asks of a style. */
   nonce: string;
 };

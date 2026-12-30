@@ -11,6 +11,8 @@ the application names:
 | --- | --- | --- |
 | React | MIT | <https://github.com/facebook/react> |
 | Fluent UI React v9 | MIT | <https://github.com/microsoft/fluentui> |
+| Fluent UI System Icons | MIT | <https://github.com/microsoft/fluentui-system-icons> |
+| React Router | MIT | <https://github.com/remix-run/react-router> |
 | oidc-client-ts | Apache-2.0 | <https://github.com/authts/oidc-client-ts> |
 
 The package references the packages below, which NuGet installs alongside it:
