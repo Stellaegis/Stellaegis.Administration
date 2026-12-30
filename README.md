@@ -3,8 +3,8 @@
 The administration screens of an application built on the Stellaegis base — its accounts, compartments, roles and
 permissions —, a React application compiled into a package the host mounts.
 
-> Nothing is released yet. Four screens are written: the people and what is done to them, the invitations to administer, the
-> requests that wait for a second administrator, and the relay the mails leave by. The other screens follow.
+> Four screens are written: the people and what is done to them, the invitations to administer, the requests that wait for a
+> second administrator, and the relay the mails leave by. The other screens follow.
 
 The screens call the administration routes of Stellaegis.Identity, Stellaegis.Issuer, Stellaegis.Registry and
 Stellaegis.Messaging with a token of the host's own issuer, and Stellaegis.Access decides every call.
@@ -216,7 +216,7 @@ TypeScript stays on 6.0 until `typescript-eslint` accepts 7.
 ## The example host
 
 `samples/` holds a host that composes the whole base with the screens, in one process or in five, on PostgreSQL or on SQL
-Server: [samples/README.md](samples/README.md).
+Server: [samples/README.md](https://github.com/Stellaegis/Stellaegis.Administration/blob/main/samples/README.md).
 
 ## License
 
