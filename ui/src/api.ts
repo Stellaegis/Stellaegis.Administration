@@ -40,12 +40,12 @@ export class Api {
     return (await (await this.call('GET', path, undefined, signal)).json()) as T;
   }
 
-  async post<T>(path: string, body: unknown): Promise<T> {
-    return (await (await this.call('POST', path, body)).json()) as T;
+  async post<T>(path: string, body?: unknown): Promise<T> {
+    return answerOf<T>(await this.call('POST', path, body));
   }
 
-  async put(path: string, body: unknown): Promise<void> {
-    await this.call('PUT', path, body);
+  async put<T>(path: string, body?: unknown): Promise<T> {
+    return answerOf<T>(await this.call('PUT', path, body));
   }
 
   async delete(path: string): Promise<void> {
@@ -76,6 +76,11 @@ export class Api {
     }
     return fetch(this.base + path, { ...request, credentials: 'omit', headers });
   }
+}
+
+/** What a write answers: often nothing. */
+async function answerOf<T>(response: Response): Promise<T> {
+  return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
 async function refusalOf(response: Response): Promise<ApiError> {

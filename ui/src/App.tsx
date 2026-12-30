@@ -2,6 +2,7 @@ import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface
 import type { User } from 'oidc-client-ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
+import { subjectOf } from './accounts';
 import { AdministrationContext, type Administration } from './administration';
 import type { Api, Rights } from './api';
 import type { Host } from './host';
@@ -43,7 +44,7 @@ export function App({ host, session, api, user }: { host: Host; session: Session
   }, [readRights]);
 
   const administration = useMemo<Administration | null>(
-    () => rights && { api, rights, email: user.profile.email, sessionEnded: () => setEnded(true), rightsChanged: () => void readRights() },
+    () => rights && { api, rights, subject: subjectOf(user.profile.sub), email: user.profile.email, sessionEnded: () => setEnded(true), rightsChanged: () => void readRights() },
     [api, rights, user, readRights],
   );
 

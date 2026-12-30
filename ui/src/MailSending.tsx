@@ -13,9 +13,6 @@ import {
   DialogTrigger,
   Field,
   Input,
-  MessageBar,
-  MessageBarBody,
-  MessageBarTitle,
   Select,
   Spinner,
   Subtitle2,
@@ -25,9 +22,8 @@ import {
   tokens,
   type InputProps,
 } from '@fluentui/react-components';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { useAdministration } from './administration';
-import { ApiError } from './api';
 import { Notice } from './Notice';
 import {
   configOf,
@@ -50,6 +46,8 @@ import {
   type SenderPolicy,
   type TrialResult,
 } from './relay';
+import { refusalIn } from './refusal';
+import { Said } from './Said';
 import { useTexts } from './texts';
 import { useAction } from './useAction';
 import { useLoad } from './useLoad';
@@ -75,8 +73,6 @@ const useStyles = makeStyles({
   file: { display: 'none' },
   chosen: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: tokens.spacingHorizontalM, overflowWrap: 'anywhere' },
   answer: { display: 'block', marginTop: tokens.spacingVerticalXS, fontFamily: tokens.fontFamilyMonospace, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
-  bar: { alignItems: 'start', paddingTop: tokens.spacingVerticalS, paddingBottom: tokens.spacingVerticalS },
-  said: { whiteSpace: 'normal' },
 });
 
 /** The relay the platform sends its mail through: set, removed and tried here, or shown when it is deployed with the host. */
@@ -159,15 +155,15 @@ function Settings({ relay, waiting, saved, onChanged }: SettingsProps) {
         }}
       >
         <Fields form={form} setForm={setForm} relay={relay} disabled={!editable || busy} faults={attempted ? faults : new Set()} />
-        {save.error && <Said intent="error" title={texts.notSavedTitle}>{refusalIn(save.error, texts)}</Said>}
-        {remove.error && <Said intent="error" title={texts.notRemovedTitle}>{refusalIn(remove.error, texts)}</Said>}
+        {save.error && <Said intent="error" title={texts.notSavedTitle}>{refusalIn(save.error, texts.relayRefusals)}</Said>}
+        {remove.error && <Said intent="error" title={texts.notRemovedTitle}>{refusalIn(remove.error, texts.relayRefusals)}</Said>}
         {editable && (
           <div className={styles.actions}>
-            <Button type="submit" appearance="primary" size="large" disabled={busy || !changed}>{texts.save}</Button>
+            <Button type="submit" appearance="primary" size="large" disabledFocusable={busy || !changed}>{texts.save}</Button>
             {changed && (
-              <Button size="large" disabled={busy} onClick={() => { setForm(initial); setAttempted(false); save.clear(); }}>{texts.undoChanges}</Button>
+              <Button size="large" disabledFocusable={busy} onClick={() => { setForm(initial); setAttempted(false); save.clear(); }}>{texts.undoChanges}</Button>
             )}
-            {stored && !changed && <Button size="large" disabled={busy} onClick={() => setRemoving(true)}>{texts.removeRelay}</Button>}
+            {stored && !changed && <Button size="large" disabledFocusable={busy} onClick={() => setRemoving(true)}>{texts.removeRelay}</Button>}
           </div>
         )}
       </form>
@@ -375,14 +371,14 @@ function Trial({ blocked }: { blocked: boolean }) {
     >
       <Subtitle2 as="h2">{texts.trial}</Subtitle2>
       <Field label={texts.trialTo} hint={blocked ? texts.trialAfterSaving : undefined}>
-        <Input size="large" type="email" value={to} disabled={blocked || trial.running} onChange={(_, { value }) => setTo(value)} />
+        <Input size="large" type="email" value={to} disabled={blocked} readOnly={trial.running} onChange={(_, { value }) => setTo(value)} />
       </Field>
       <div className={styles.actions}>
-        <Button type="submit" size="large" disabled={blocked || trial.running || !to.includes('@')}>{texts.sendTrial}</Button>
+        <Button type="submit" size="large" disabledFocusable={blocked || trial.running || !to.includes('@')}>{texts.sendTrial}</Button>
         {trial.running && <Spinner size="tiny" label={texts.trialRunning} />}
       </div>
       <div role="status">
-        {!blocked && trial.error && <Said intent="error" title={texts.trialNotSent}>{refusalIn(trial.error, texts)}</Said>}
+        {!blocked && trial.error && <Said intent="error" title={texts.trialNotSent}>{refusalIn(trial.error, texts.relayRefusals)}</Said>}
         {!blocked && result?.outcome === 'accepted' && <Said intent="success" title={texts.trialAccepted}>{texts.trialAcceptedBody(result.to, result.from.address)}</Said>}
         {!blocked && result && result.outcome !== 'accepted' && (
           <Said intent="error" title={texts.trialFailures[result.outcome].title}>
@@ -393,22 +389,4 @@ function Trial({ blocked }: { blocked: boolean }) {
       </div>
     </form>
   );
-}
-
-function Said({ intent, title, children }: { intent: 'info' | 'success' | 'warning' | 'error'; title: string; children?: ReactNode }) {
-  const styles = useStyles();
-  return (
-    <MessageBar intent={intent} layout="multiline" className={styles.bar}>
-      <MessageBarBody className={styles.said}>
-        <MessageBarTitle>{title}</MessageBarTitle>
-        {children}
-      </MessageBarBody>
-    </MessageBar>
-  );
-}
-
-/** Why a route refused: in the words of the screen for what a person can correct, in those of the route otherwise. */
-function refusalIn(error: Error, texts: ReturnType<typeof useTexts>): string {
-  const code = error instanceof ApiError ? error.code : undefined;
-  return (code && texts.relayRefusals[code]) || error.message;
 }

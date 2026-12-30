@@ -16,8 +16,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   told so.
 - `MapAdministrationEndpoints`: `GET me`, what the caller may do on the platform, read from Access in the process of the
   host or over HTTP, and whether the application has several compartments.
-- **The people**: the accounts searched and read a page at a time, and the record of one, with their roles. It needs
-  Stellaegis.Identity 9.3.0.
+- **The people**: the accounts searched and read a page at a time, and the record of one, with their roles.
+- **What is done to a person**: added, sent an activation or a password link, unlocked, blocked, signed out everywhere, their
+  second factor reset, their roles given and taken. The record also lists the applications they have open. It needs
+  Stellaegis.Identity 9.4.0 and Stellaegis.Issuer 5.8.0.
+- **The requests**: a role given on the platform waits for a second administrator, who validates or refuses it; its author
+  may withdraw it.
 - **The sending of mails**: the relay of the platform set, removed and tried from a screen, with the answer of the server.
   It needs Stellaegis.Messaging 5.1.0.
 - **`Stellaegis.Administration.Mails`**, a package of its own: the eight mails of the accounts and the invitation, in French

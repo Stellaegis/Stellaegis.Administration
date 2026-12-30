@@ -5,6 +5,8 @@ import type { Api, Rights } from './api';
 export type Administration = {
   api: Api;
   rights: Rights;
+  /** The person signed in, as the registry knows them: the `sub` of their tokens. */
+  subject: string;
   /** The address of the person signed in, when the issuer gave it. */
   email: string | undefined;
   /** The issuer no longer renews the session: says so over the screen, which stays. */

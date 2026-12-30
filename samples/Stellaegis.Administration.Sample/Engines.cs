@@ -31,14 +31,18 @@ public abstract class Engine
     /// Reads the engine, and hands its one connection string to the modules, each under its own section
     /// (<c>Stellaegis:Identity:PostgreSQL</c> and so on, <c>Stellaegis:Secrets</c> for the vault): the example holds them all in one database.
     /// </summary>
-    public static Engine From(IConfigurationManager configuration)
+    /// <param name="configuration">The configuration of the host, which receives the connection strings.</param>
+    /// <param name="administers">Whether the modules work under the installer's connection: the verb <c>validate</c>, whose
+    /// authority is the access to that connection, not a session of the application.</param>
+    public static Engine From(IConfigurationManager configuration, bool administers = false)
     {
         var name = configuration["Sample:Engine"];
         var application = Setting(configuration, $"Sample:{name}:ConnectionString");
         var installer = Setting(configuration, $"Sample:{name}:InstallerConnectionString");
+        var connection = administers ? WithDatabaseOf(application, installer, name) : application;
         configuration.AddInMemoryCollection(new[] { "Identity", "Issuer", "Access", "Registry" }
-            .Select(module => KeyValuePair.Create($"Stellaegis:{module}:{name}:ConnectionString", (string?)application))
-            .Append(KeyValuePair.Create("Stellaegis:Secrets:ConnectionString", (string?)application)));
+            .Select(module => KeyValuePair.Create($"Stellaegis:{module}:{name}:ConnectionString", (string?)connection))
+            .Append(KeyValuePair.Create("Stellaegis:Secrets:ConnectionString", (string?)connection)));
         return name switch
         {
             "PostgreSQL" => new PostgreSqlEngine(new(application), new(installer)),
@@ -58,6 +62,10 @@ public abstract class Engine
 
     /// <summary>Opens the database of the application under the installer.</summary>
     public abstract Task<DbConnection> OpenAsInstallerAsync(CancellationToken cancellationToken);
+
+    private static string WithDatabaseOf(string application, string installer, string? engine) => engine == "PostgreSQL"
+        ? new NpgsqlConnectionStringBuilder(installer) { Database = new NpgsqlConnectionStringBuilder(application).Database }.ConnectionString
+        : new SqlConnectionStringBuilder(installer) { InitialCatalog = new SqlConnectionStringBuilder(application).InitialCatalog }.ConnectionString;
 
     private static string Setting(IConfiguration configuration, string key)
         => configuration[key] is { Length: > 0 } value ? value : throw new InvalidOperationException($"{key} is not configured.");

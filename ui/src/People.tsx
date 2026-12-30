@@ -14,12 +14,14 @@ import {
   mergeClasses,
   tokens,
 } from '@fluentui/react-components';
+import { PersonAdd24Regular } from '@fluentui/react-icons';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams, type To } from 'react-router';
 import { AccountBadge } from './AccountBadge';
 import { PAGE_SIZE, SEARCH_LENGTH, listAccounts, type Account } from './accounts';
 import { useAdministration } from './administration';
 import { ApiError } from './api';
+import { NewPerson } from './NewPerson';
 import { Notice } from './Notice';
 import { Person } from './Person';
 import { useTexts, type Texts } from './texts';
@@ -84,7 +86,8 @@ const useStyles = makeStyles({
 export function People() {
   const styles = useStyles();
   const texts = useTexts();
-  const { api } = useAdministration();
+  const { api, rights } = useAdministration();
+  const [adding, setAdding] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
@@ -96,18 +99,22 @@ export function People() {
 
   const search = params.get('search') ?? '';
   const after = params.get('after') ?? '';
-  const page = useLoad(JSON.stringify([search.trim(), after]), (signal) => listAccounts(api, { search: search.trim(), after }, signal));
+  const page = useLoad(JSON.stringify([search.trim(), after]), async (signal) => ({
+    ...(await listAccounts(api, { search: search.trim(), after }, signal)),
+    at: JSON.stringify([search.trim(), after]),
+  }));
 
   const alone = width !== null && width < SIDE_BY_SIDE;
   const to = (id: string): To => ({ pathname: id ? `/people/${id}` : '/people', search: location.search });
   const pageAt = (token: string): To => ({ pathname: location.pathname, search: addressOf(search, token) });
   const close = () => void navigate(to(''));
 
-  // Another page starts at its top.
+  // Another page starts at its top; the same one read again, after a gesture, stays where it is.
   const shown = page.data;
+  const shownAt = shown?.at;
   useEffect(() => {
     rows.current?.scrollTo({ top: 0 });
-  }, [shown]);
+  }, [shownAt]);
 
   // The record takes the focus when it opens, and gives it back to its row, or to the list that no longer has it.
   const lastOpen = useRef(open);
@@ -134,6 +141,7 @@ export function People() {
             onSearch={(wanted) => void navigate({ pathname: location.pathname, search: addressOf(wanted, '') }, { replace: search !== '' && wanted !== '' })}
           />
           <Text role="status" className={styles.count}>{shown && !page.loading && !page.error ? countOf(texts, search.trim(), after, shown) : ''}</Text>
+          {rights.allowed.includes('users.create') && <Button size="large" icon={<PersonAdd24Regular />} onClick={() => setAdding(true)}>{texts.add}</Button>}
         </div>
         <div ref={rows} tabIndex={-1} className={mergeClasses(styles.rows, page.loading && shown !== undefined && styles.waiting)} aria-busy={page.loading}>
           {page.error ? (
@@ -156,7 +164,7 @@ export function People() {
               </Button>
             )}
             {next && (
-              <Button size="large" disabled={page.loading} onClick={() => void navigate(pageAt(next), { state: { paged: true } })}>
+              <Button size="large" disabledFocusable={page.loading} onClick={() => void navigate(pageAt(next), { state: { paged: true } })}>
                 {texts.nextPage}
               </Button>
             )}
@@ -164,7 +172,17 @@ export function People() {
         )}
       </section>
       {open && (
-        <Person key={open} ref={record} id={open} alone={alone} onClose={close} className={mergeClasses(styles.record, alone && styles.recordAlone)} />
+        <Person key={open} ref={record} id={open} alone={alone} onClose={close} onChanged={page.again} className={mergeClasses(styles.record, alone && styles.recordAlone)} />
+      )}
+      {adding && (
+        <NewPerson
+          onClose={() => setAdding(false)}
+          onCreated={(id) => {
+            setAdding(false);
+            page.again();
+            void navigate(to(id));
+          }}
+        />
       )}
     </div>
   );

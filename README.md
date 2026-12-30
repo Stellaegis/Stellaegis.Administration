@@ -3,8 +3,8 @@
 The administration screens of an application built on the Stellaegis base — its accounts, compartments, roles and
 permissions —, a React application compiled into a package the host mounts.
 
-> Nothing is released yet. Two screens are written: the people, listed, searched and read, and the relay the mails leave
-> by. What is done to a person, and the other screens, follow.
+> Nothing is released yet. Three screens are written: the people and what is done to them, the requests that wait for a
+> second administrator, and the relay the mails leave by. The other screens follow.
 
 The screens call the administration routes of Stellaegis.Identity, Stellaegis.Issuer, Stellaegis.Registry and
 Stellaegis.Messaging with a token of the host's own issuer, and Stellaegis.Access decides every call.
@@ -70,8 +70,35 @@ The menu names the screens the person may open, and no other; the address of ano
 
 | Screen | Opens with | Shows |
 | --- | --- | --- |
-| `people` | `users.read` | The accounts, 50 at a time, found by the beginning of any word of their name or e-mail, whatever the accents. The record of a person: their account, and the roles they hold on the platform (`operators.read`) and in the application (`memberships.read`), by the titles `roles.read` gives |
+| `people` | `users.read` | The accounts, 50 at a time, found by the beginning of any word of their name or e-mail, whatever the accents. The record of a person: their account, and the roles they hold on the platform (`operators.read`) and in the application (`memberships.read`), by the titles `roles.read` gives, and the applications they have open (`tokens.read`) |
+| `requests` | `operators.read` | What waits for a second administrator: a role of the platform given, above all. With `validations.decide`, a request is validated or refused by somebody else than its author, who may only withdraw it |
 | `mail` | `messaging.read` | The relay the platform sends its mails by: its server, its account, the sender. With `messaging.write`, it is set, removed, and tried by a message whose answer from the server is shown as it is. A relay deployed with the host is shown and tried, not changed |
+
+### What is done to a person
+
+| Gesture | Needs | Offered when |
+| --- | --- | --- |
+| Add a person, or send their activation link again | `users.create` | The account is not activated |
+| Send a password link | `users.recover` | The account is active and its address verified: a link to an address never proven could reach somebody else |
+| Lift a lock, reset the second factor, sign out everywhere | `users.recover` | It applies to the account |
+| Block, unblock | `users.block` | |
+| Give or take a role in the application | `memberships.grant`, `memberships.revoke`; `memberships.add` for the first | The roles of the caller let them give it. It takes effect at once |
+| Give or take a role on the platform | `operators.grant`, `operators.revoke` | The same. Given, it waits in `requests` for a second administrator; taken, it takes effect at once |
+
+- **Nobody acts on their own account**: its record is read, and says where the person manages it. The role of the owner is
+  neither given nor taken here.
+- **The routes decide.** The screen offers what the rights of the caller allow; a refusal is said in the dialog, which stays.
+- **Signing out everywhere** revokes the tokens at once and closes every session together. One closed alone would open again
+  by itself, on the session the person still has with the issuer. The pages of the issuer themselves follow within
+  `Stellaegis:Identity:Session:ValidationInterval`, five minutes unless set.
+- **An administrator alone** has nobody to validate their first request. The host gives them a second channel on the server,
+  through `IValidations` of Stellaegis.Registry: the example host has a verb for it, `validate`.
+- **An application is listed once**, by the last access the issuer gave it: these screens, which keep no refresh token, get
+  a new one at each renewal.
+
+The screens need the routes of Stellaegis.Identity 9.4.0 and Stellaegis.Issuer 5.8.0.
+
+### The relay
 
 A password or a certificate is written and never read: the screen only knows that one is stored. It is asked for again when
 the server, the port or the encryption changes, so that it is not sent to a server it was not given for. The screen needs
@@ -123,7 +150,8 @@ The access token stays in the memory of the page, and no refresh token is asked 
 issuer and comes back to the same address, without a login page while the session on the issuer lasts. A call made with
 less than 30 seconds of the token left first gets a new one, in a hidden frame. Nothing is renewed on a timer: an
 unattended page does not keep the session open. Once the session has ended, a dialog says so over the current screen, and
-signing in again reopens its address.
+signing in again reopens its address. A session closed by an administrator, or by a new password, may keep for a few
+minutes a cookie whose code the issuer refuses: the login page is then asked for.
 
 Where the platform requires a second factor, a session without one is told to enable it and sign in again. A person who
 holds no right is told so.
@@ -158,14 +186,17 @@ The example host plays both forms.
 
 .NET 10 and Node 22.22 or later. `dotnet build` installs the packages of `ui/` from its lock file and compiles the
 application into `src/Stellaegis.Administration/wwwroot`, which git ignores; each step runs when its inputs changed.
-In `ui/`, `npm run lint` checks the TypeScript and `npm test` what the screens decide: the colors, the state of an account,
-the relay to save.
+In `ui/`, `npm run lint` checks the TypeScript and `npm test` what the screens decide: the colors, the state of an account
+and what applies to it, the relay to save.
 
-⚠ Until Stellaegis.Messaging 5.1.0 is on nuget.org, a preview of it is packed from its repository, cloned beside this one,
-into `_local/packages`, which git ignores and the restore is told of:
+⚠ Until Stellaegis.Messaging 5.1.0, Stellaegis.Identity 9.4.0 and Stellaegis.Issuer 5.8.0 are on nuget.org, a preview of
+each is packed from its repository, cloned beside this one, into `_local/packages`, which git ignores and the restore is
+told of:
 
 ```powershell
 dotnet pack ../messaging -c Release -p:Version=5.1.0-preview.1 -o _local/packages
+dotnet pack ../identity -c Release -p:Version=9.4.0-preview.1 -o _local/packages
+dotnet pack ../issuer -c Release -p:Version=5.8.0-preview.1 -o _local/packages
 $env:RestoreAdditionalProjectSources = "$PWD/_local/packages"
 dotnet build
 ```

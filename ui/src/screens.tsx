@@ -1,8 +1,9 @@
-import { Mail24Filled, Mail24Regular, People24Filled, People24Regular, bundleIcon } from '@fluentui/react-icons';
+import { ClipboardTaskListLtr24Filled, ClipboardTaskListLtr24Regular, Mail24Filled, Mail24Regular, People24Filled, People24Regular, bundleIcon } from '@fluentui/react-icons';
 import type { ReactNode } from 'react';
 import type { Rights } from './api';
 import { MailSending } from './MailSending';
 import { People } from './People';
+import { Requests } from './Requests';
 import type { Texts } from './texts';
 
 /** A screen of the administration, and the entry of the menu that opens it. */
@@ -17,11 +18,13 @@ export type Screen = {
 };
 
 const PeopleIcon = bundleIcon(People24Filled, People24Regular);
+const RequestsIcon = bundleIcon(ClipboardTaskListLtr24Filled, ClipboardTaskListLtr24Regular);
 const MailIcon = bundleIcon(Mail24Filled, Mail24Regular);
 
 /** Every screen, in the order of the menu. */
 export const screens: Screen[] = [
   { path: 'people', title: (texts) => texts.people, icon: <PeopleIcon />, operation: 'users.read', content: <People /> },
+  { path: 'requests', title: (texts) => texts.requests, icon: <RequestsIcon />, operation: 'operators.read', content: <Requests /> },
   { path: 'mail', title: (texts) => texts.mailSending, icon: <MailIcon />, operation: 'messaging.read', content: <MailSending /> },
 ];
 

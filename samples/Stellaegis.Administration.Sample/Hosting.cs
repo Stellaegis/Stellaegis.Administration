@@ -19,16 +19,24 @@ public static class SampleFrame
 }
 
 /// <summary>
-/// The roles the example declares: the operations of the owner of the compartment, a role the registry reserves, and one
-/// platform role holding every operation of the catalogue.
+/// The roles the example declares: the owner of the compartment, a role the registry reserves, and another beside it; on the
+/// platform, one role holding every operation of the catalogue and one that only reads.
 /// </summary>
 public static class SampleRoles
 {
     public const string SuperAdmin = "super_admin";
 
+    public const string Support = "support";
+
+    public const string AccessManager = "access_manager";
+
     public static IReadOnlyList<RoleDeclaration> Declarations(IEnumerable<ModuleDeclaration> modules) =>
     [
         new(RegistryRoles.Owner, RoleScope.Compartment, RoleCategory.Administration, "Propriétaire", []),
+        new(AccessManager, RoleScope.Compartment, RoleCategory.Administration, "Gestionnaire des accès", [],
+            AssignableRoles.Every(CompartmentRoleSelector.Business)),
+        new(Support, RoleScope.Platform, RoleCategory.Administration, "Support",
+            modules.SelectMany(module => module.Operations).Where(operation => operation.Kind == OperationKind.Read).DistinctBy(operation => operation.Identity, StringComparer.Ordinal).ToList()),
         new(SuperAdmin, RoleScope.Platform, RoleCategory.Administration, "Super-administrateur",
             modules.SelectMany(module => module.Operations).DistinctBy(operation => operation.Identity, StringComparer.Ordinal).ToList(),
             AssignableRoles.Every(CompartmentRoleSelector.All, allPlatform: true)),

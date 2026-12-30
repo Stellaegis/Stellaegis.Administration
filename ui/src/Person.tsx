@@ -1,11 +1,15 @@
-import { Avatar, Button, Spinner, Subtitle2, Text, Title3, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { ArrowLeft24Regular, Dismiss24Regular } from '@fluentui/react-icons';
-import type { ReactNode, Ref } from 'react';
+import { Avatar, Button, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Spinner, Subtitle2, Text, Title3, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { ArrowLeft24Regular, ChevronDown24Regular, Dismiss24Regular } from '@fluentui/react-icons';
+import { useState, type ReactNode, type Ref } from 'react';
 import { AccountBadge } from './AccountBadge';
-import { listRoles, readAccount, readMemberships, readPlatformRoles, type Account } from './accounts';
+import { doTo, gesturesOn, readAccount, subjectOf, type Account, type Gesture } from './accounts';
 import { useAdministration } from './administration';
 import { ApiError } from './api';
+import { Confirm, type Question } from './Confirm';
 import { Notice } from './Notice';
+import { PersonRoles } from './PersonRoles';
+import { PersonSessions } from './PersonSessions';
+import { Said } from './Said';
 import { useTexts } from './texts';
 import { useLoad } from './useLoad';
 
@@ -17,26 +21,47 @@ const useStyles = makeStyles({
   person: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM },
   who: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXXS, overflowWrap: 'anywhere' },
   state: { alignSelf: 'flex-start' },
+  choice: { minHeight: '40px', alignItems: 'center' },
+  // Nothing to say takes no room.
+  said: { ':empty': { display: 'none' } },
   section: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS },
   facts: { display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)', gap: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`, margin: 0 },
   fact: { display: 'contents' },
   label: { color: tokens.colorNeutralForeground3 },
   value: { margin: 0, overflowWrap: 'anywhere' },
-  list: { margin: 0, padding: 0, listStyleType: 'none', display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS },
 });
 
-type PersonProps = { id: string; alone: boolean; onClose: () => void; className: string; ref: Ref<HTMLElement> };
+type PersonProps = { id: string; alone: boolean; onClose: () => void; onChanged: () => void; className: string; ref: Ref<HTMLElement> };
 
-/** The record of one person: their account, then the roles they hold, for who may read them. */
-export function Person({ id, alone, onClose, className, ref }: PersonProps) {
+/** The record of one person: their account, the roles they hold and where they are signed in, with what may be done to each. */
+export function Person({ id, alone, onClose, onChanged, className, ref }: PersonProps) {
   const styles = useStyles();
   const texts = useTexts();
-  const { api, rights } = useAdministration();
+  const { api, rights, subject } = useAdministration();
+  const own = subjectOf(id) === subject;
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [done, setDone] = useState('');
+  // Counts what was done: each part reads itself again.
+  const [version, setVersion] = useState(0);
   const account = useLoad(id, (signal) => readAccount(api, id, signal));
   const mayReadRoles = ['operators.read', 'memberships.read'].some((operation) => rights.allowed.includes(operation));
 
+  const ask = (asked: Omit<Question, 'act'>, act: () => Promise<string>) => {
+    setDone('');
+    setQuestion({
+      ...asked,
+      act: async () => {
+        setDone(await act());
+        setVersion((count) => count + 1);
+        account.again();
+        onChanged();
+      },
+    });
+  };
+
   let content: ReactNode;
   if (account.data) {
+    const { displayName } = account.data;
     content = (
       <div className={styles.sections}>
         <div className={styles.person}>
@@ -47,8 +72,24 @@ export function Person({ id, alone, onClose, className, ref }: PersonProps) {
             <span className={styles.state}><AccountBadge account={account.data} /></span>
           </div>
         </div>
+        <div role="status" className={styles.said}>{done && <Said intent="success" title={done} />}</div>
+        {own ? (
+          <Text className={styles.label}>{texts.ownAccount}</Text>
+        ) : (
+          <Gestures
+            account={account.data}
+            onChosen={(gesture) => {
+              const { title, body, action, done: said } = texts.gestures[gesture];
+              ask({ title: title(displayName), body, action }, async () => {
+                await doTo(api, id, gesture);
+                return said;
+              });
+            }}
+          />
+        )}
         <AccountFacts account={account.data} />
-        {mayReadRoles && <Roles id={id} />}
+        {mayReadRoles && <PersonRoles id={id} name={displayName} version={version} own={own} ask={ask} />}
+        {rights.allowed.includes('tokens.read') && <PersonSessions id={id} version={version} />}
       </div>
     );
   } else if (account.error instanceof ApiError && account.error.status === 404) {
@@ -70,7 +111,8 @@ export function Person({ id, alone, onClose, className, ref }: PersonProps) {
       className={mergeClasses(styles.root, className)}
       aria-label={account.data?.displayName ?? texts.person}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
+        // Not the Escape of a menu or a dialog opened from here, which React hands over too.
+        if (event.key === 'Escape' && event.currentTarget.contains(event.target as Node)) {
           onClose();
         }
       }}
@@ -83,7 +125,33 @@ export function Person({ id, alone, onClose, className, ref }: PersonProps) {
         )}
       </div>
       {content}
+      {question && <Confirm question={question} onClose={() => setQuestion(null)} />}
     </section>
+  );
+}
+
+function Gestures({ account, onChosen }: { account: Account; onChosen: (gesture: Gesture) => void }) {
+  const styles = useStyles();
+  const texts = useTexts();
+  const { rights } = useAdministration();
+  const [now] = useState(() => new Date());
+  const gestures = gesturesOn(account, rights.allowed, now);
+  if (gestures.length === 0) {
+    return null;
+  }
+  return (
+    <div>
+      <Menu>
+        <MenuTrigger disableButtonEnhancement>
+          <Button size="large" icon={<ChevronDown24Regular />} iconPosition="after">{texts.actions}</Button>
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            {gestures.map((gesture) => <MenuItem key={gesture} className={styles.choice} onClick={() => onChosen(gesture)}>{texts.gestures[gesture].name}</MenuItem>)}
+          </MenuList>
+        </MenuPopover>
+      </Menu>
+    </div>
   );
 }
 
@@ -111,72 +179,5 @@ function AccountFacts({ account }: { account: Account }) {
         ))}
       </dl>
     </section>
-  );
-}
-
-function Roles({ id }: { id: string }) {
-  const styles = useStyles();
-  const texts = useTexts();
-  const { api, rights } = useAdministration();
-  const may = (operation: string) => rights.allowed.includes(operation);
-
-  // Each part for who may read it: without the definitions of the roles, their names stand for their titles.
-  const roles = useLoad(id, async (signal) => {
-    const [platform, memberships, definitions] = await Promise.all([
-      may('operators.read') ? readPlatformRoles(api, id, signal) : null,
-      may('memberships.read') ? readMemberships(api, id, signal) : null,
-      may('roles.read') ? listRoles(api, signal) : [],
-    ]);
-    const titles = new Map(definitions.map((role) => [role.name, role.displayName]));
-    const titled = (names: string[]) => names.map((name) => titles.get(name) ?? name);
-    return {
-      platform: platform && titled(platform.roles),
-      memberships: memberships?.map(({ compartment, roles: names }) => ({ compartment, roles: titled(names) })) ?? null,
-    };
-  });
-
-  let content: ReactNode;
-  if (roles.error) {
-    content = (
-      <>
-        <Text>{texts.rolesNotRead}</Text>
-        <div><Button onClick={roles.again}>{texts.retry}</Button></div>
-      </>
-    );
-  } else if (!roles.data) {
-    content = <Spinner size="tiny" label={texts.loading} />;
-  } else {
-    const { platform, memberships } = roles.data;
-    content = (
-      <>
-        {platform && <RolesIn place={texts.onPlatform} roles={platform} />}
-        {/* With one compartment, nothing speaks of compartments. */}
-        {memberships && !rights.manyCompartments && <RolesIn place={texts.inApplication} roles={memberships.flatMap((membership) => membership.roles)} />}
-        {memberships && rights.manyCompartments && memberships.map((membership) => <RolesIn key={membership.compartment} place={membership.compartment} roles={membership.roles} />)}
-      </>
-    );
-  }
-  return (
-    <section className={styles.section}>
-      <Subtitle2 as="h3">{texts.roles}</Subtitle2>
-      {content}
-    </section>
-  );
-}
-
-function RolesIn({ place, roles }: { place: string; roles: string[] }) {
-  const styles = useStyles();
-  const texts = useTexts();
-  return (
-    <div className={styles.facts}>
-      <Text className={styles.label}>{place}</Text>
-      {roles.length === 0 ? (
-        <Text>{texts.noRole}</Text>
-      ) : (
-        <ul className={styles.list} aria-label={place}>
-          {roles.map((role) => <li key={role}><Text>{role}</Text></li>)}
-        </ul>
-      )}
-    </div>
   );
 }

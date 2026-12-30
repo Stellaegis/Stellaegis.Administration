@@ -1,0 +1,116 @@
+import { Button, Spinner, Text, Title2, makeStyles, tokens } from '@fluentui/react-components';
+import { useState } from 'react';
+import { listRoles } from './accounts';
+import { useAdministration } from './administration';
+import { Confirm, type Question } from './Confirm';
+import { Notice } from './Notice';
+import { decide, listRequests, namesIn, type Request } from './pendingActs';
+import { Said } from './Said';
+import { useTexts } from './texts';
+import { useLoad } from './useLoad';
+
+const useStyles = makeStyles({
+  root: { boxSizing: 'border-box', width: '100%', maxWidth: '760px', padding: tokens.spacingHorizontalL, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
+  muted: { color: tokens.colorNeutralForeground2 },
+  list: { margin: 0, padding: 0, listStyleType: 'none', display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
+  request: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalS,
+    padding: tokens.spacingHorizontalL,
+    backgroundColor: tokens.colorNeutralBackground1,
+    borderRadius: tokens.borderRadiusLarge,
+    overflowWrap: 'anywhere',
+  },
+  actions: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalM },
+});
+
+/** What waits for the agreement of a second administrator. */
+export function Requests() {
+  const styles = useStyles();
+  const texts = useTexts();
+  const { api, rights, subject } = useAdministration();
+  const may = (operation: string) => rights.allowed.includes(operation);
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [done, setDone] = useState('');
+
+  const requests = useLoad('requests', async (signal) => {
+    const [open, roles] = await Promise.all([listRequests(api, signal), may('roles.read') ? listRoles(api, signal) : []]);
+    return { open, titles: new Map(roles.map((role) => [role.name, role.displayName])), names: may('users.read') ? await namesIn(api, open, signal) : new Map<string, string>() };
+  });
+
+  let content;
+  if (requests.error) {
+    content = (
+      <Notice title={texts.notReadTitle} body={texts.unavailableBody} detail={requests.error.message}>
+        <Button appearance="primary" onClick={requests.again}>{texts.retry}</Button>
+      </Notice>
+    );
+  } else if (!requests.data) {
+    content = <Spinner label={texts.loading} />;
+  } else if (requests.data.open.length === 0) {
+    content = <Text>{texts.noRequest}</Text>;
+  } else {
+    const { open, titles, names } = requests.data;
+    const who = (actor: string | null) => (actor === null ? '' : names.get(actor) ?? actor);
+    const what = (request: Request) => {
+      const role = titles.get(request.role ?? '') ?? request.role ?? '';
+      switch (request.kind) {
+        case 'platform_role': return texts.requestRole(role, who(request.subject));
+        case 'role_definition': return texts.requestRoleDefinition(role);
+        case 'ownership_rescue': return texts.requestOwner(who(request.subject), rights.manyCompartments ? request.compartment : null);
+        case 'hand_delivery': return texts.requestHandDelivery(who(request.subject));
+      }
+    };
+    const ask = (request: Request, title: string, action: string, decision: 'validate' | 'reject', said: string) =>
+      setQuestion({
+        title,
+        action,
+        body: what(request),
+        act: async () => {
+          await decide(api, request, decision);
+          setDone(said);
+          requests.again();
+        },
+      });
+    content = (
+      <ul className={styles.list}>
+        {open.map((request) => {
+          const own = request.proposedBy === subject;
+          // What a role would hold is not told by the route: nobody agrees to what they cannot read.
+          const readable = request.kind !== 'role_definition';
+          return (
+            <li key={request.actId} className={styles.request}>
+              <Text weight="semibold">{what(request)}</Text>
+              <Text className={styles.muted}>{texts.requestedBy(own ? null : who(request.proposedBy), texts.dateTime(request.proposedAt), texts.dateTime(request.expiresAt))}</Text>
+              {own && <Text className={styles.muted}>{texts.ownRequest}</Text>}
+              {!own && !readable && <Text className={styles.muted}>{texts.requestUnreadable}</Text>}
+              {may('validations.decide') && (
+                <div className={styles.actions}>
+                  {own ? (
+                    <Button size="large" onClick={() => ask(request, texts.withdrawTitle, texts.withdraw, 'reject', texts.requestWithdrawn)}>{texts.withdraw}</Button>
+                  ) : (
+                    <>
+                      {readable && <Button size="large" appearance="primary" onClick={() => ask(request, texts.validateTitle, texts.validate, 'validate', texts.requestValidated)}>{texts.validate}</Button>}
+                      <Button size="large" onClick={() => ask(request, texts.rejectTitle, texts.reject, 'reject', texts.requestRejected)}>{texts.reject}</Button>
+                    </>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  return (
+    <div className={styles.root}>
+      <Title2 as="h1">{texts.requests}</Title2>
+      <Text className={styles.muted}>{texts.requestsBody}</Text>
+      <div role="status">{done && !requests.loading && <Said intent="success" title={done} />}</div>
+      {content}
+      {question && <Confirm question={question} onClose={() => setQuestion(null)} />}
+    </div>
+  );
+}

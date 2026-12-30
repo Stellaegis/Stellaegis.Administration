@@ -35,6 +35,18 @@ changes nothing. The screens are at `https://localhost:7141/admin`. The mails ar
 The shared space requires a second factor: at the first sign-in, the screens send to the account page that enables it,
 with an authenticator application.
 
+A role given on the platform waits for a second administrator. While there is only one, their request is validated on the
+server, under the installer's connection, which stands for the second person:
+
+```powershell
+dotnet run -- validate                          # what waits
+dotnet run -- validate <act-id>                 # or with --reject
+```
+
+The act records the account of the system that ran the verb. The application, already running, sees the right once the rights
+it keeps are read again. Besides the two roles of the installation, the example declares `support`, on the platform, which
+reads everything and changes nothing, and `access_manager`, in the application.
+
 The installation also declares the client of the screens. Its addresses are in `appsettings.json`, under
 `Stellaegis:Issuer:Clients:administration`: on another port, change them there, with `Urls`, `Stellaegis:Issuer:Issuer`,
 `Stellaegis:Issuer:Bearer:Authority` and `Stellaegis:Identity:Links:PublicBaseUrl`.

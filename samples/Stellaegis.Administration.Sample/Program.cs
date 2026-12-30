@@ -3,6 +3,7 @@
 // compartment, the company, and the shared space the platform is administered from. samples/README.md says how to play it.
 //
 //   dotnet run -- install --admin-email admin@acme.test     the database, the schemas, the roles, the first administrator
+//   dotnet run -- validate [<act-id> [--reject]]            what waits for a second administrator, when there is none yet
 //   dotnet run                                              verifies the schemas, then serves
 
 using Microsoft.AspNetCore.Authentication;
@@ -35,9 +36,9 @@ using Stellaegis.Registry.AspNetCore;
 using Stellaegis.Registry.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
-var engine = Engine.From(builder.Configuration);
+var engine = Engine.From(builder.Configuration, administers: args is ["validate", ..]);
 var parts = Topology.From(builder.Configuration);
-var installs = args is ["install", ..];
+var installs = args is ["install" or "validate", ..];   // a verb: one process, everything in it, no bus
 
 // The accounts, the issuer and the registry write together — an account blocked is deactivated in the registry, its
 // tokens revoked —: the authority and the routes hold the three, over the same schemas.
@@ -90,7 +91,9 @@ else if (backbone)
 if (installs)
 {
     await using var installation = builder.Build();
-    return await Install.RunAsync(engine, installation.Services, args[1..]);
+    return args[0] == "validate"
+        ? await Validate.RunAsync(installation.Services, args[1..])
+        : await Install.RunAsync(engine, installation.Services, args[1..]);
 }
 
 if (backbone || access || hub)
