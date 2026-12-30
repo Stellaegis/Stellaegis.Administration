@@ -7,4 +7,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-Nothing is released yet. The package is in design.
+### Added
+
+- **The package**: `AddStellaegisAdministration` and `MapStellaegisAdministration`, the React application compiled into it as
+  static web assets, and the page that loads it wherever the host mounts it. No screen yet.

@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- The Razor SDK for its static web assets alone: the package holds no Razor file. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Stellaegis.Administration</RootNamespace>
+    <PackageId>Stellaegis.Administration</PackageId>
+    <Description>The administration screens of an application built on the Stellaegis base — its accounts, compartments, roles and permissions — as a React application compiled into the package, which any ASP.NET Core host mounts without Node.</Description>
+    <PackageTags>stellaegis;administration;accounts;roles;react;aspnetcore</PackageTags>
+    <StaticWebAssetBasePath>_content/Stellaegis.Administration</StaticWebAssetBasePath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Stellaegis.Primitives.Hosting" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" Visible="false" />
+    <InternalsVisibleTo Include="Stellaegis.Administration.Tests" />
+  </ItemGroup>
+
+  <!-- The React application, ui/, built into wwwroot, which git ignores. Node is needed here and in CI, never by a
+       host. Each step runs only when its inputs changed. -->
+  <PropertyGroup>
+    <UiRoot>$(MSBuildProjectDirectory)\..\..\ui\</UiRoot>
+    <UiManifest>wwwroot\manifest.json</UiManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <UiSource Include="$(UiRoot)src\**;$(UiRoot)package.json;$(UiRoot)package-lock.json;$(UiRoot)tsconfig.json;$(UiRoot)vite.config.ts" />
+  </ItemGroup>
+
+  <Target Name="InstallUi" Inputs="$(UiRoot)package-lock.json" Outputs="$(UiRoot)node_modules\.package-lock.json">
+    <Exec Command="npm ci --prefer-offline --no-audit --no-fund" WorkingDirectory="$(UiRoot)" />
+  </Target>
+
+  <Target Name="BuildUi" DependsOnTargets="InstallUi" Inputs="@(UiSource)" Outputs="$(UiManifest)">
+    <Exec Command="npm run build" WorkingDirectory="$(UiRoot)" />
+  </Target>
+
+  <!-- The files did not exist when the project was evaluated on a fresh clone: they are taken here, once built. The
+       manifest names the files the page loads; the assembly reads it, nobody downloads it. -->
+  <Target Name="IncludeUi" DependsOnTargets="BuildUi" BeforeTargets="BeforeBuild;AssignTargetPaths;ResolveProjectStaticWebAssets">
+    <ItemGroup>
+      <Content Remove="wwwroot\**" />
+      <Content Include="wwwroot\**" Exclude="$(UiManifest)" />
+      <EmbeddedResource Remove="$(UiManifest)" />
+      <EmbeddedResource Include="$(UiManifest)" LogicalName="ui.manifest.json" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The package carries the application as static web assets. As content too, it would carry it twice more; marked
+       Pack="false" where it is included, it would not carry it at all: the assets take the mark from the content. -->
+  <Target Name="KeepUiOutOfPackageContent" DependsOnTargets="ResolveStaticWebAssetsInputs" BeforeTargets="_GetPackageFiles">
+    <ItemGroup>
+      <Content Remove="wwwroot\**" />
+    </ItemGroup>
+  </Target>
+
+</Project>

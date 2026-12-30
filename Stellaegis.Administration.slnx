@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Stellaegis.Administration/Stellaegis.Administration.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Stellaegis.Administration.Tests/Stellaegis.Administration.Tests.csproj" />
+  </Folder>
+</Solution>

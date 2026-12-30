@@ -51,3 +51,9 @@ _local/
 # ── Packages ───────────────────────────────────────────────────────────────────
 # Written by `dotnet pack` (Directory.Build.props, PackageOutputPath). Published from CI, never committed.
 /artifacts/
+
+# ── The React application ──────────────────────────────────────────────────────
+# Installed by `npm ci` from ui/package-lock.json, which is versioned.
+/ui/node_modules/
+# Built from ui/ by the build of the project (Stellaegis.Administration.csproj, BuildUi).
+/src/Stellaegis.Administration/wwwroot/

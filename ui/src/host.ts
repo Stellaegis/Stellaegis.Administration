@@ -1,0 +1,15 @@
+/** What the host says to the application, written in the page (AdministrationPage.cs). */
+export type Host = {
+  /** Where the application is mounted, without a trailing slash: `/admin`, or `/app/admin` behind a path base. */
+  basePath: string;
+  /** Where the administration routes are: a path of this host, or the address of another. */
+  apiBase: string;
+};
+
+export function readHost(): Host {
+  const element = document.getElementById('stellaegis-host');
+  if (!element?.textContent) {
+    throw new Error('The page carries no host settings: it is not the one Stellaegis.Administration serves.');
+  }
+  return JSON.parse(element.textContent) as Host;
+}
