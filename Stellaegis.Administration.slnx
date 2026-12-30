@@ -2,6 +2,9 @@
   <Folder Name="/src/">
     <Project Path="src/Stellaegis.Administration/Stellaegis.Administration.csproj" />
   </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Stellaegis.Administration.Sample/Stellaegis.Administration.Sample.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Stellaegis.Administration.Tests/Stellaegis.Administration.Tests.csproj" />
   </Folder>

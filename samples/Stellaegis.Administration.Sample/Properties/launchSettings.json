@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "Stellaegis.Administration.Sample": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "admin",
+      "applicationUrl": "https://localhost:7141",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

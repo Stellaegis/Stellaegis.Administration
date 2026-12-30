@@ -20,4 +20,5 @@ The package references the packages below, which NuGet installs alongside it:
 | Microsoft.Extensions.\* | MIT | <https://github.com/dotnet> |
 
 It uses the ASP.NET Core shared framework, which the host already has. The tools that build and test it — TypeScript,
-Vite, ESLint, xUnit, the ASP.NET Core test host — are not part of the package.
+Vite, ESLint, xUnit, the ASP.NET Core test host — and what the example host under `samples/` references are not part of the
+package.

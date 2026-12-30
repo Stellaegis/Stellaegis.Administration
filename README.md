@@ -36,6 +36,11 @@ application into `src/Stellaegis.Administration/wwwroot`, which git ignores; eac
 
 TypeScript stays on 6.0 until `typescript-eslint` accepts 7.
 
+## The example host
+
+`samples/` holds a host that composes the whole base with the screens, on PostgreSQL or on SQL Server:
+[samples/README.md](samples/README.md).
+
 ## License
 
 [MIT](LICENSE). The package contains third-party code: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -1,0 +1,79 @@
+using Microsoft.Extensions.Options;
+using Stellaegis.Identity;
+using Stellaegis.Identity.AspNetCore;
+using Stellaegis.Primitives;
+using Stellaegis.Primitives.Data;
+using Stellaegis.Primitives.Hosting;
+using Stellaegis.Registry;
+
+namespace Stellaegis.Administration.Sample;
+
+/// <summary>
+/// The installation, a verb of the host: the database and its schemas under the installer's connection, then the data the
+/// application starts from, through the services of the modules. Every write names the actor <c>job:install</c>. Run
+/// again, it changes nothing, and gives an administrator still to be activated a new link.
+/// </summary>
+public static class Install
+{
+    private static readonly Actor Installer = Actor.Job("install");
+
+    public static async Task<int> RunAsync(Engine engine, IServiceProvider provider, string[] args)
+    {
+        if (args is not ["--admin-email", var email])
+        {
+            Console.Error.WriteLine("usage: install --admin-email <email>");
+            return 2;
+        }
+
+        await engine.CreateDatabaseAsync();
+        var report = await DatabaseLifecycle.InstallAsync(engine.Databases, SampleFrame.Value,
+            (_, cancellationToken) => engine.OpenAsInstallerAsync(cancellationToken), engine.ApplicationRole, Installer);
+        Console.WriteLine($"Schemas: {report.Applied.Count} script(s) applied, {report.Skipped.Count} already there.");
+
+        await using var scope = provider.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+
+        var modules = provider.GetStellaegisModules();
+        var catalogue = await services.GetRequiredService<ICatalog>().RecordAsync(modules);
+        var declared = await services.GetRequiredService<IRoles>().DeclareAsync(SampleRoles.Declarations(modules), Installer);
+        if (declared.IsFailure)
+            throw new InvalidOperationException($"The roles were not declared: {declared.Error}");
+        Console.WriteLine($"Catalogue: {catalogue.Count} operations from {modules.Count} modules; roles declared.");
+
+        // The first administrator, without a password: they choose it behind the link printed at the end.
+        var accounts = services.GetRequiredService<AccountAdministrationService>();
+        const string displayName = "Jane Admin";
+        string? token;
+        Guid person;
+        if (await services.GetRequiredService<IAuthUserStore>().GetByEmailAsync(Emails.Normalize(email)) is { } existing)
+        {
+            person = existing.UserUniqueId;
+            token = existing.IsActivated ? null : Required(await accounts.IssueActivationAsync(person, TokenDelivery.Hand, Installer), "No activation link was issued").Token;
+        }
+        else
+        {
+            var created = Required(await accounts.CreateAsync(email, displayName, TokenDelivery.Hand, Installer), "The administrator was not created");
+            person = created.UserUniqueId;
+            token = created.ActivationToken;
+        }
+
+        var subject = person.ToString("N");
+        Required(await services.GetRequiredService<IUserDirectory>().RecordAsync(subject, email, displayName, Installer), "The administrator was not recorded");
+        var compartments = services.GetRequiredService<ICompartments>();
+        if ((await compartments.GetAsync(SampleFrame.Company)).IsFailure)
+            Required(await compartments.CreateAsync(SampleFrame.Company, "Acme SA", subject, Installer), "The compartment was not created");
+        Required(await services.GetRequiredService<IOperators>().AssignAsync(subject, SampleRoles.SuperAdmin, Installer), "The platform role was not assigned");
+        Console.WriteLine($"Administrator {email}: owner of {SampleFrame.Company}, {SampleRoles.SuperAdmin} on the platform.");
+
+        if (token is not null)
+        {
+            var links = provider.GetRequiredService<IOptions<IdentityOptions>>().Value.Links;
+            Console.WriteLine("Open this link once the application runs, and choose the administrator's password there:");
+            Console.WriteLine(IdentityLinks.Of(links, null, IdentityLinks.ActivatePath, token));
+        }
+        return 0;
+    }
+
+    private static T Required<T>(Result<T> result, string failure)
+        => result.IsSuccess ? result.Value : throw new InvalidOperationException($"{failure}: {result.Error}");
+}

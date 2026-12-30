@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The example host: the whole base in one process, on PostgreSQL or on SQL Server, with the administration screens
+       of this repository. Not a package, never packed. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <UserSecretsId>stellaegis-administration-sample</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Stellaegis.Administration\Stellaegis.Administration.csproj" />
+    <PackageReference Include="Stellaegis.Primitives.Data" />
+    <PackageReference Include="Stellaegis.Primitives.AspNetCore" />
+    <PackageReference Include="Stellaegis.Identity.PostgreSQL" />
+    <PackageReference Include="Stellaegis.Identity.SqlServer" />
+    <PackageReference Include="Stellaegis.Identity.AspNetCore" />
+    <PackageReference Include="Stellaegis.Identity.Server" />
+    <PackageReference Include="Stellaegis.Issuer.PostgreSQL" />
+    <PackageReference Include="Stellaegis.Issuer.SqlServer" />
+    <PackageReference Include="Stellaegis.Issuer.Client" />
+    <PackageReference Include="Stellaegis.Issuer.Server" />
+    <PackageReference Include="Stellaegis.Access.PostgreSQL" />
+    <PackageReference Include="Stellaegis.Access.SqlServer" />
+    <PackageReference Include="Stellaegis.Access.AspNetCore" />
+    <PackageReference Include="Stellaegis.Registry.PostgreSQL" />
+    <PackageReference Include="Stellaegis.Registry.SqlServer" />
+    <PackageReference Include="Stellaegis.Registry.AspNetCore" />
+    <PackageReference Include="Stellaegis.Registry.Identity" />
+  </ItemGroup>
+
+</Project>
