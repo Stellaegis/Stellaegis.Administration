@@ -1,9 +1,8 @@
 import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Spinner, Textarea, makeStyles, tokens } from '@fluentui/react-components';
 import { useRef, useState } from 'react';
 import { useAdministration } from './administration';
-import { collectToken, linkTo } from './invitation';
+import { linkTo } from './invitation';
 import { refusalIn } from './refusal';
-import type { Request } from './request';
 import { Said } from './Said';
 import { useTexts } from './texts';
 import { useAction } from './useAction';
@@ -14,16 +13,17 @@ const useStyles = makeStyles({
 });
 
 /** The link of an invitation its author hands over: shown this once, so neither Escape nor a click beside the dialog loses it. */
-export function HandedLink({ request, onCollected, onClose }: { request: Request; onCollected: () => void; onClose: () => void }) {
+export function HandedLink({ email, token, collect, onClose }: { email: string; onClose: () => void } & ({ token: string; collect?: never } | { token?: never; collect: () => Promise<string> })) {
   const styles = useStyles();
   const texts = useTexts();
-  const { api, invitationUrl } = useAdministration();
-  const [link, setLink] = useState('');
+  const { invitationUrl } = useAdministration();
+  const [link, setLink] = useState(token === undefined ? '' : linkTo(invitationUrl, token));
   const [copied, setCopied] = useState<boolean | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const { run, running, error } = useAction(async () => {
-    setLink(linkTo(invitationUrl, await collectToken(api, request.actId)));
-    onCollected();
+    if (collect) {
+      setLink(linkTo(invitationUrl, await collect()));
+    }
   });
   const copy = async () => {
     try {
@@ -39,7 +39,7 @@ export function HandedLink({ request, onCollected, onClose }: { request: Request
     <Dialog open onOpenChange={(_, { open }) => { if (!open && !running && !link) onClose(); }}>
       <DialogSurface>
         <DialogBody>
-          <DialogTitle>{texts.linkTitle(request.invitation?.email ?? '')}</DialogTitle>
+          <DialogTitle>{texts.linkTitle(email)}</DialogTitle>
           <DialogContent className={styles.content}>
             {texts.linkBody}
             {link && (

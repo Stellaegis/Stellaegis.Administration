@@ -1,6 +1,6 @@
-import { Avatar, Button, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Spinner, Subtitle2, Text, Title3, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { ArrowLeft24Regular, ChevronDown24Regular, Dismiss24Regular } from '@fluentui/react-icons';
-import { useState, type ReactNode, type Ref } from 'react';
+import { Avatar, Button, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Spinner, Subtitle2, Text, Title3, makeStyles, tokens } from '@fluentui/react-components';
+import { ChevronDown24Regular } from '@fluentui/react-icons';
+import { useState } from 'react';
 import { AccountBadge } from './AccountBadge';
 import { doTo, gesturesOn, readAccount, subjectOf, type Account, type Gesture } from './accounts';
 import { useAdministration } from './administration';
@@ -14,9 +14,6 @@ import { useTexts } from './texts';
 import { useLoad } from './useLoad';
 
 const useStyles = makeStyles({
-  root: { boxSizing: 'border-box', overflowY: 'auto', backgroundColor: tokens.colorNeutralBackground1, padding: tokens.spacingHorizontalL, outlineStyle: 'none' },
-  bar: { display: 'flex', justifyContent: 'flex-end' },
-  barAlone: { justifyContent: 'flex-start' },
   sections: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXXL },
   person: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM },
   who: { minWidth: 0, display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXXS, overflowWrap: 'anywhere' },
@@ -31,10 +28,8 @@ const useStyles = makeStyles({
   value: { margin: 0, overflowWrap: 'anywhere' },
 });
 
-type PersonProps = { id: string; alone: boolean; onClose: () => void; onChanged: () => void; className: string; ref: Ref<HTMLElement> };
-
 /** The record of one person: their account, the roles they hold and where they are signed in, with what may be done to each. */
-export function Person({ id, alone, onClose, onChanged, className, ref }: PersonProps) {
+export function Person({ id, onChanged }: { id: string; onChanged: () => void }) {
   const styles = useStyles();
   const texts = useTexts();
   const { api, rights, subject } = useAdministration();
@@ -59,74 +54,50 @@ export function Person({ id, alone, onClose, onChanged, className, ref }: Person
     });
   };
 
-  let content: ReactNode;
-  if (account.data) {
-    const { displayName } = account.data;
-    content = (
-      <div className={styles.sections}>
-        <div className={styles.person}>
-          <Avatar name={account.data.displayName} size={56} color="brand" aria-hidden />
-          <div className={styles.who}>
-            <Title3 as="h2">{account.data.displayName}</Title3>
-            <Text>{account.data.email}</Text>
-            <span className={styles.state}><AccountBadge account={account.data} /></span>
-          </div>
-        </div>
-        <div role="status" className={styles.said}>{done && <Said intent="success" title={done} />}</div>
-        {own ? (
-          <Text className={styles.label}>{texts.ownAccount}</Text>
-        ) : (
-          <Gestures
-            account={account.data}
-            onChosen={(gesture) => {
-              const { title, body, action, done: said } = texts.gestures[gesture];
-              ask({ title: title(displayName), body, action }, async () => {
-                await doTo(api, id, gesture);
-                return said;
-              });
-            }}
-          />
-        )}
-        <AccountFacts account={account.data} />
-        {mayReadRoles && <PersonRoles id={id} name={displayName} version={version} own={own} ask={ask} />}
-        {rights.allowed.includes('tokens.read') && <PersonSessions id={id} version={version} />}
-      </div>
-    );
-  } else if (account.error instanceof ApiError && account.error.status === 404) {
-    content = <Notice title={texts.personNotFoundTitle} body={texts.personNotFoundBody} />;
-  } else if (account.error) {
-    content = (
+  if (!account.data) {
+    if (account.error instanceof ApiError && account.error.status === 404) {
+      return <Notice title={texts.personNotFoundTitle} body={texts.personNotFoundBody} />;
+    }
+    return account.error ? (
       <Notice title={texts.notReadTitle} body={texts.unavailableBody} detail={account.error.message}>
         <Button appearance="primary" onClick={account.again}>{texts.retry}</Button>
       </Notice>
+    ) : (
+      <Spinner label={texts.loading} />
     );
-  } else {
-    content = <Spinner label={texts.loading} />;
   }
 
+  const { displayName } = account.data;
   return (
-    <section
-      ref={ref}
-      tabIndex={-1}
-      className={mergeClasses(styles.root, className)}
-      aria-label={account.data?.displayName ?? texts.person}
-      onKeyDown={(event) => {
-        // Not the Escape of a menu or a dialog opened from here, which React hands over too.
-        if (event.key === 'Escape' && event.currentTarget.contains(event.target as Node)) {
-          onClose();
-        }
-      }}
-    >
-      <div className={mergeClasses(styles.bar, alone && styles.barAlone)}>
-        {alone ? (
-          <Button appearance="subtle" size="large" icon={<ArrowLeft24Regular />} onClick={onClose}>{texts.people}</Button>
-        ) : (
-          <Button appearance="subtle" size="large" icon={<Dismiss24Regular />} aria-label={texts.close} onClick={onClose} />
-        )}
+    <div className={styles.sections}>
+      <div className={styles.person}>
+        <Avatar name={account.data.displayName} size={56} color="brand" aria-hidden />
+        <div className={styles.who}>
+          <Title3 as="h2">{account.data.displayName}</Title3>
+          <Text>{account.data.email}</Text>
+          <span className={styles.state}><AccountBadge account={account.data} /></span>
+        </div>
       </div>
-      {content}
+      <div role="status" className={styles.said}>{done && <Said intent="success" title={done} />}</div>
+      {own ? (
+        <Text className={styles.label}>{texts.ownAccount}</Text>
+      ) : (
+        <Gestures
+          account={account.data}
+          onChosen={(gesture) => {
+            const { title, body, action, done: said } = texts.gestures[gesture];
+            ask({ title: title(displayName), body, action }, async () => {
+              await doTo(api, id, gesture);
+              return said;
+            });
+          }}
+        />
+      )}
+      <AccountFacts account={account.data} />
+      {mayReadRoles && <PersonRoles id={id} name={displayName} version={version} own={own} ask={ask} />}
+      {rights.allowed.includes('tokens.read') && <PersonSessions id={id} version={version} />}
       {question && <Confirm question={question} onClose={() => setQuestion(null)} />}
-    </section>
+    </div>
   );
 }
 

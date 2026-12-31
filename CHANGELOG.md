@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **The compartments**, when the application has several: listed and searched a page at a time, created, renamed, suspended,
+  resumed, closed for good, given an owner or another one.
+- **Their members**: listed and searched the same way, added, invited, removed, their roles given and taken.
+- **The example host** takes several compartments, `Sample:ManyCompartments`.
+
+### Changed
+
+- The record of a person and the requests name a compartment by its title, no longer by its code.
+- It needs Stellaegis.Registry 8.2.0 and Stellaegis.Access 7.1.0.
+- **The example host** suspends a compartment without removing its rights, hands the rights of several persons to Access at
+  once, in its process or over HTTP, and copies into the registry a name or an address changed in Identity.
+
 ## [6.0.0] — 2026-12-30
 
 The first version, numbered with the rest of the family. Four screens are in it: the people, the invitations to administer, the

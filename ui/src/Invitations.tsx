@@ -5,13 +5,13 @@ import { readPlatformRoles } from './accounts';
 import { useAdministration } from './administration';
 import { Confirm, type Question } from './Confirm';
 import { HandedLink } from './HandedLink';
-import { listInvitations, withdrawInvitation } from './invitation';
-import { NewInvitation, type OfferedRoles } from './NewInvitation';
+import { collectToken, inviteOperator, listInvitations, withdrawInvitation } from './invitation';
+import { NewInvitation } from './NewInvitation';
 import { Notice } from './Notice';
 import { listActs, namesOf } from './pendingActs';
 import { isOpen, isToCollect, type Request } from './request';
 import { readRoleNames } from './roleNames';
-import { byApplication, givenBy } from './roles';
+import { givenBy } from './roles';
 import { Said } from './Said';
 import { useTexts } from './texts';
 import { useLoad } from './useLoad';
@@ -52,11 +52,7 @@ export function Invitations() {
     const now = new Date();
     const invited = acts.filter((act) => act.invitation !== null);
     const [ready, awaited] = [invited.filter((act) => isToCollect(act, now)), invited.filter((act) => isOpen(act, now))];
-    const groups = byApplication(givenBy(own.roles, known.roles), known.applicationName);
-    const offered = groups.map(({ application, items }): OfferedRoles => ({
-      ...(groups.length > 1 && { name: application === null ? texts.otherRoles : known.applicationName(application) }),
-      roles: items.map(({ name }) => ({ name, title: known.titleOf(name) })),
-    }));
+    const offered = known.offeredAmong(givenBy(own.roles, known.roles));
     const people = [...issued.map(({ issuedBy }) => issuedBy), ...[...ready, ...awaited].map(({ proposedBy }) => proposedBy)];
     return { issued, ready, awaited, offered, titleOf: known.titleOf, names: may('users.read') ? await namesOf(api, people, signal) : new Map<string, string>() };
   });
@@ -120,9 +116,14 @@ export function Invitations() {
         )}
         {inviting && (
           <NewInvitation
+            title={texts.inviteTitle}
+            body={texts.inviteBody}
+            deliveryHints={texts.deliveryHints}
             offered={offered}
+            rolesRequired
             onClose={() => setInviting(false)}
-            onAsked={(email) => {
+            ask={async ({ email, roles, delivery }) => {
+              await inviteOperator(api, { email, roles, delivery });
               setInviting(false);
               setDone(texts.invitationAsked(email));
               invitations.again();
@@ -140,7 +141,18 @@ export function Invitations() {
       <div role="status">{done && !invitations.loading && <Said intent="success" title={done} />}</div>
       {content}
       {/* Beside the list, which is read again once the link is collected: the dialog holds it, shown this once. */}
-      {collecting && <HandedLink request={collecting} onCollected={() => { setDone(''); invitations.again(); }} onClose={() => setCollecting(null)} />}
+      {collecting && (
+        <HandedLink
+          email={collecting.invitation?.email ?? ''}
+          collect={async () => {
+            const token = await collectToken(api, collecting.actId);
+            setDone('');
+            invitations.again();
+            return token;
+          }}
+          onClose={() => setCollecting(null)}
+        />
+      )}
       {question && <Confirm question={question} onClose={() => setQuestion(null)} />}
     </div>
   );

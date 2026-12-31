@@ -1,7 +1,7 @@
 # The example host
 
 `Stellaegis.Administration.Sample` composes the whole base — accounts, issuer, access, registry, mails — with the administration
-screens over it, in one process on port 7141, or in five behind a proxy. One compartment, the company `acme`, and the
+screens over it, in one process on port 7141, or in five behind a proxy. It has one compartment, the company `acme`, or several, and the
 shared space the platform is administered from. The rest of the base comes from NuGet.
 
 ## The engine
@@ -46,6 +46,21 @@ dotnet run -- validate <act-id>                 # or with --reject
 The act records the account of the system that ran the verb. The application, already running, sees the right once the rights
 it keeps are read again. An operator invited is sent their mail by the verb itself.
 An invitation may also be handed over: its author gets the link in "Invitations", once it is validated.
+
+## One compartment or several
+
+An application has one compartment, a company that uses it alone, or several, its clients. `Sample:ManyCompartments` chooses, and
+is set before the installation, in a database of its own:
+
+```powershell
+$env:Sample__ManyCompartments = "true"
+$env:Sample__PostgreSQL__ConnectionString = "Host=127.0.0.1;Database=stellaegis_administration_clients;Username=administration_sample_app;Password=administration_sample_app"
+dotnet run -- install --admin-email admin@acme.test
+dotnet run
+```
+
+The menu then has "Compartments", where they are created, renamed, suspended, closed, given an owner, and where their
+members are added, invited and removed. With one compartment, no screen speaks of it.
 
 ## The applications
 

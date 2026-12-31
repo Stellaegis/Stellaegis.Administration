@@ -7,7 +7,7 @@ import { AdministrationContext, type Administration } from './administration';
 import type { Api, Rights } from './api';
 import type { Host } from './host';
 import { NoticePage, NoticeScreen } from './Notice';
-import { accessTo, screens } from './screens';
+import { accessTo, screensFor } from './screens';
 import { SessionEnded, type Session } from './session';
 import { Shell } from './Shell';
 import { useTexts } from './texts';
@@ -69,6 +69,7 @@ export function App({ host, session, api, user }: { host: Host; session: Session
       <Spinner label={texts.opening} />
     );
   } else {
+    const screens = screensFor(rights);
     const open = screens.filter((screen) => accessTo(screen, rights) === 'allowed');
     const [first] = open;
     if (first) {

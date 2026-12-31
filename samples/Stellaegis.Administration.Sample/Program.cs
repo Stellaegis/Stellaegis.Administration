@@ -1,6 +1,6 @@
 // The example host of Stellaegis.Administration: the base of the family — accounts, issuer, access, registry, mails — with the
-// administration screens over it, on PostgreSQL or on SQL Server, in one process or in five (Topology.cs). One
-// compartment, the company, and the shared space the platform is administered from. samples/README.md says how to play it.
+// administration screens over it, on PostgreSQL or on SQL Server, in one process or in five (Topology.cs), for
+// one compartment or for several, with the shared space the platform is administered from. samples/README.md says how to play it.
 //
 //   dotnet run -- install --admin-email admin@acme.test     the database, the schemas, the applications, the first administrator
 //   dotnet run -- validate [<act-id> [--reject]]            what waits for a second administrator, when there is none yet
@@ -47,7 +47,8 @@ var backbone = installs || (parts & (Parts.Authority | Parts.Routes)) != 0;
 var access = installs || parts.HasFlag(Parts.Access);
 var hub = !installs && parts == Parts.Backplane;
 
-builder.Services.AddStellaegisFrame(SampleFrame.Value);
+var frame = SampleFrame.From(builder.Configuration);
+builder.Services.AddStellaegisFrame(frame);
 builder.Services.AddStellaegisAdministration(builder.Configuration);
 
 // The bus comes before the modules, which publish nowhere when they find none.
@@ -96,12 +97,18 @@ if (installs)
     await using var installation = builder.Build();
     return args[0] == "validate"
         ? await Validate.RunAsync(installation.Services, args[1..])
-        : await Install.RunAsync(engine, installation.Services, args[1..]);
+        : await Install.RunAsync(engine, frame, installation.Services, args[1..]);
 }
 
 if (backbone || access || hub)
 {
-    builder.Services.AddStellaegisRequestContext(context => context.ActorFrom(Callers.PersonOrClient).ViaFromClaim("act"));
+    builder.Services.AddStellaegisRequestContext(context =>
+    {
+        context.ActorFrom(Callers.PersonOrClient).ViaFromClaim("act");
+        // No route of this host acts in a compartment: those of an application would name theirs, /api/{module}/t/{compartment}.
+        if (frame.Compartments == CompartmentCount.Many)
+            context.CompartmentFromRoute("compartment");
+    });
     builder.Services.AddStellaegisBearer(builder.Configuration);
     if (hub)
         builder.Services.AddAuthorization();   // the bus asks who calls, and Access nothing

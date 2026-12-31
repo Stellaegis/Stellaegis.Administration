@@ -8,6 +8,8 @@ export type Invitation = {
   invitationId: string;
   email: string;
   roles: string[];
+  /** Whether the person becomes the owner of the compartment. */
+  designatesOwner: boolean;
   delivery: Delivery;
   issuedAt: string;
   issuedBy: string;

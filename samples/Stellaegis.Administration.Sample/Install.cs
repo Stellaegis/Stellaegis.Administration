@@ -19,7 +19,7 @@ public static class Install
 {
     private static readonly Actor Installer = Actor.Job("install");
 
-    public static async Task<int> RunAsync(Engine engine, IServiceProvider provider, string[] args)
+    public static async Task<int> RunAsync(Engine engine, ApplicationFrame frame, IServiceProvider provider, string[] args)
     {
         if (args is not ["--admin-email", var email])
         {
@@ -28,7 +28,7 @@ public static class Install
         }
 
         await engine.CreateDatabaseAsync();
-        var report = await DatabaseLifecycle.InstallAsync(engine.Databases, SampleFrame.Value,
+        var report = await DatabaseLifecycle.InstallAsync(engine.Databases, frame,
             (_, cancellationToken) => engine.OpenAsInstallerAsync(cancellationToken), engine.ApplicationRole, Installer);
         Console.WriteLine($"Schemas: {report.Applied.Count} script(s) applied, {report.Skipped.Count} already there.");
 

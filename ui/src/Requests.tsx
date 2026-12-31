@@ -1,6 +1,7 @@
 import { Button, Spinner, Text, Title2, makeStyles, tokens } from '@fluentui/react-components';
 import { useState } from 'react';
 import { useAdministration } from './administration';
+import { titlesOfCompartments } from './registry';
 import { Confirm, type Question } from './Confirm';
 import { Notice } from './Notice';
 import { decide, listRequests, namesOf } from './pendingActs';
@@ -38,7 +39,8 @@ export function Requests() {
 
   const requests = useLoad('requests', async (signal) => {
     const [open, known] = await Promise.all([listRequests(api, signal), readRoleNames({ api, rights }, texts, signal)]);
-    return { open, known, names: may('users.read') ? await namesOf(api, open.flatMap(({ subject, proposedBy }) => [subject ?? '', proposedBy]), signal) : new Map<string, string>() };
+    const places = open.flatMap(({ compartment }) => compartment ?? []);
+    return { open, known, places: rights.manyCompartments && may('compartments.read') ? await titlesOfCompartments(api, places, signal) : new Map<string, string>(), names: may('users.read') ? await namesOf(api, open.flatMap(({ subject, proposedBy }) => [subject ?? '', proposedBy]), signal) : new Map<string, string>() };
   });
 
   let content;
@@ -53,7 +55,7 @@ export function Requests() {
   } else if (requests.data.open.length === 0) {
     content = <Text>{texts.noRequest}</Text>;
   } else {
-    const { open, known, names } = requests.data;
+    const { open, known, names, places } = requests.data;
     const { titleOf } = known;
     const currentOf = (request: Request) => known.roles.find(({ name }) => name === request.role);
     const who = (actor: string | null) => (actor === null ? '' : names.get(actor) ?? actor);
@@ -68,7 +70,7 @@ export function Requests() {
           }
           return currentOf(request) ? texts.requestRoleChange(role) : texts.requestRoleCreation(request.definition?.displayName ?? role);
         case 'operator_invitation': return texts.requestInvitation(request.invitation?.email ?? '', (request.invitation?.roles ?? []).map(titleOf).join(', '));
-        case 'ownership_rescue': return texts.requestOwner(who(request.subject), rights.manyCompartments ? request.compartment : null);
+        case 'ownership_rescue': return texts.requestOwner(who(request.subject), rights.manyCompartments && request.compartment ? places.get(request.compartment) ?? request.compartment : null);
         case 'hand_delivery': return texts.requestHandDelivery(who(request.subject));
         default: return texts.requestOther(request.kind);
       }

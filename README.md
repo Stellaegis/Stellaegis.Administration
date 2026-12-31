@@ -3,8 +3,8 @@
 The administration screens of an application built on the Stellaegis base — its accounts, compartments, roles and
 permissions —, a React application compiled into a package the host mounts.
 
-> Four screens are written: the people and what is done to them, the invitations to administer, the requests that wait for a
-> second administrator, and the relay the mails leave by. The other screens follow.
+> Five screens are written: the people and what is done to them, the compartments and their members, the invitations to
+> administer, the requests that wait for a second administrator, and the relay the mails leave by. The other screens follow.
 
 The screens call the administration routes of Stellaegis.Identity, Stellaegis.Issuer, Stellaegis.Registry and
 Stellaegis.Messaging with a token of the host's own issuer, and Stellaegis.Access decides every call.
@@ -76,6 +76,7 @@ The menu names the screens the person may open, and no other; the address of ano
 | Screen | Opens with | Shows |
 | --- | --- | --- |
 | `people` | `users.read` | The accounts, 50 at a time, found by the beginning of any word of their name or e-mail, whatever the accents. The record of a person: their account, and the roles they hold on the platform (`operators.read`) and in the application (`memberships.read`), by the titles `roles.read` gives, and the applications they have open (`tokens.read`) |
+| `compartments` | `compartments.read` | Only when the application has several. The compartments, 50 at a time, found by the beginning of any word of their name or code. One that is opened shows its owner and its members (`memberships.read`), listed and searched the same way, and the roles of each there |
 | `invitations` | `operators.read` | Who is invited to administer, from the request to the acceptance. With `operators.grant` and `roles.read`, somebody is invited: an address and the roles they will hold. With `operators.revoke`, an invitation not accepted yet is withdrawn |
 | `requests` | `operators.read` | What waits for a second administrator: a role of the platform given, above all. With `validations.decide`, a request is validated or refused by somebody else than its author, who may only withdraw it. A role to create or change is shown whole — what it allows in each application, what the change adds and takes away, the roles it gives —, an operator to invite with their address and roles. A request the screen cannot read is not validated there |
 | `mail` | `messaging.read` | The relay the platform sends its mails by: its server, its account, the sender. With `messaging.write`, it is set, removed, and tried by a message whose answer from the server is shown as it is. A relay deployed with the host is shown and tried, not changed |
@@ -105,8 +106,26 @@ The menu names the screens the person may open, and no other; the address of ano
 - **Roles are offered by application** when several have some. A role goes by its title; two that share one, the clerk of
   invoicing and that of payroll, are told apart by the name of their application, which `catalog.read` gives, and its code otherwise.
 
-The screens need the routes of Stellaegis.Identity 9.4.0, Stellaegis.Issuer 5.8.0 and Stellaegis.Registry 8.0.0, and
-Stellaegis.Access 7.0.0.
+The screens need the routes of Stellaegis.Identity 9.4.0, Stellaegis.Issuer 5.8.0 and Stellaegis.Registry 8.2.0, and
+Stellaegis.Access 7.1.0.
+
+### What is done to a compartment
+
+| Gesture | Needs | |
+| --- | --- | --- |
+| Create | `compartments.create` | Its code, proposed from its name, never changes. Its owner may be chosen at once (`ownership.designate`) |
+| Rename | `compartments.rename` | |
+| Suspend, resume | `compartments.suspend` | Nobody has access meanwhile; the members and their roles are kept |
+| Close for good | `compartments.terminate` | Its name is typed to confirm. Its code is not used again |
+| Choose the owner | `ownership.designate` | When there is none. It takes effect at once |
+| Replace the owner | `ownership.rescue` | For an owner who can no longer be reached. It waits in `requests` for a second administrator |
+| Add a member, with their first roles | `memberships.add`, `memberships.grant` | Somebody who has an account |
+| Invite somebody | `invitations.send` | Somebody who has none; the compartment has to be active. `invitations.cancel` withdraws it |
+| Give or take a role, remove a member | `memberships.grant`, `memberships.revoke`, `memberships.remove` | Neither to the owner nor to oneself |
+
+- **A person is chosen in the registry** (`directory.read`), on the copy it keeps of their name and address. The host carries
+  there what changes in Identity, on `UserProfileChangedEvent` and `UserSecurityStampRenewedEvent`: the example host does.
+- **The code of a role** shows when the caller may not read the titles of the roles (`roles.read`).
 
 ### Inviting an administrator
 

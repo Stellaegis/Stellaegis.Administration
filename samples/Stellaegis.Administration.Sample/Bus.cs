@@ -32,6 +32,7 @@ public static class Bus
         .Register<TokenRevokedEvent>("issuer.token_revoked", _ => Recipient.All)
         .Register<GrantsChangedEvent>("access.grants_changed", _ => Recipient.All)
         .Register<MembershipsChangedEvent>("access.memberships_changed", _ => Recipient.All)
+        .Register<PersonsChangedEvent>("access.persons_changed", _ => Recipient.All)
         .Register<CompartmentRemovedEvent>("access.compartment_removed", _ => Recipient.All)
         .Register<SubjectRemovedEvent>("access.subject_removed", _ => Recipient.All)
         .Register<CompartmentChangedEvent>("registry.compartment_changed", _ => Recipient.All)
@@ -44,6 +45,7 @@ public static class Bus
         .Register<RoleChangedEvent>("registry.role_changed", _ => Recipient.All)
         .Register<MembershipChangedEvent>("registry.membership_changed", _ => Recipient.All)
         .Register<RightsChangedEvent>("registry.rights_changed", _ => Recipient.All)
+        .Register<PersonsRightsChangedEvent>("registry.persons_rights_changed", _ => Recipient.All)
         .Register<MessagingConfigChangedEvent>("messaging.config_changed", _ => Recipient.All);
 
     /// <summary>Subscribes what this process keeps in memory to the events that change it.</summary>
@@ -64,6 +66,7 @@ public static class Bus
             return;
         bus.Subscribe<GrantsChangedEvent>((changed, _) => Do(() => decisions.Invalidate(changed)));
         bus.Subscribe<MembershipsChangedEvent>((changed, _) => Do(() => decisions.Invalidate(changed)));
+        bus.Subscribe<PersonsChangedEvent>((changed, _) => Do(() => decisions.Invalidate(changed)));
         bus.Subscribe<CompartmentRemovedEvent>((removed, _) => Do(() => decisions.Invalidate(removed)));
         bus.Subscribe<SubjectRemovedEvent>((removed, _) => Do(() => decisions.Invalidate(removed)));
     }

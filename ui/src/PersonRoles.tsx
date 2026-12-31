@@ -14,8 +14,9 @@ import {
 import { useAdministration } from './administration';
 import type { Question } from './Confirm';
 import { listRequests } from './pendingActs';
-import { readRoleNames } from './roleNames';
-import { OWNER, byApplication } from './roles';
+import { titlesOfCompartments } from './registry';
+import { readRoleNames, type Named, type Offered } from './roleNames';
+import { OWNER } from './roles';
 import { useTexts } from './texts';
 import { useLoad } from './useLoad';
 
@@ -38,11 +39,6 @@ type RolesProps = {
   ask: (question: Omit<Question, 'act'>, act: () => Promise<string>) => void;
 };
 
-type Named = { name: string; title: string };
-
-/** The roles that may be given, by application; `name` is absent when there is one application only. */
-type Offered = { name?: string; roles: Named[] };
-
 /** The roles a person holds, on the platform and in the application, given and taken back by who may. */
 export function PersonRoles({ id, name, version, own, ask }: RolesProps) {
   const styles = useStyles();
@@ -61,13 +57,7 @@ export function PersonRoles({ id, name, version, own, ask }: RolesProps) {
     ]);
     const titled = (names: string[]): Named[] => names.map((role) => ({ name: role, title: known.titleOf(role) }));
     const awaited = requests.filter((request) => request.kind === 'platform_role' && request.subject === subjectOf(id)).map((request) => request.role ?? '');
-    const offered = (scope: 'platform' | 'compartment', held: string[]): Offered[] => {
-      const groups = byApplication(known.roles.filter((role) => role.scope === scope && role.name !== OWNER && !held.includes(role.name)), known.applicationName);
-      return groups.map(({ application, items }) => ({
-        ...(groups.length > 1 && { name: application === null ? texts.otherRoles : known.applicationName(application) }),
-        roles: titled(items.map((role) => role.name)),
-      }));
-    };
+    const names = rights.manyCompartments && may('compartments.read') ? await titlesOfCompartments(api, (memberships ?? []).map(({ compartment }) => compartment), signal) : null;
     // With one compartment, the person who is not in it yet joins it with their first role.
     const places = memberships?.map((membership) => ({ ...membership, member: true })) ?? null;
     if (places?.length === 0 && only) {
@@ -75,8 +65,8 @@ export function PersonRoles({ id, name, version, own, ask }: RolesProps) {
     }
     return {
       inApplication: known.place === 'applications' ? texts.inApplications : texts.inApplication,
-      platform: platform && { held: titled(platform.roles), awaited: titled(awaited), offered: offered('platform', [...platform.roles, ...awaited]) },
-      places: places?.map((place) => ({ ...place, held: titled(place.roles), offered: offered('compartment', place.roles) })) ?? null,
+      platform: platform && { held: titled(platform.roles), awaited: titled(awaited), offered: known.offered('platform', [...platform.roles, ...awaited]) },
+      places: places?.map((place) => ({ ...place, title: names?.get(place.compartment) ?? place.compartment, held: titled(place.roles), offered: known.offered('compartment', place.roles) })) ?? null,
     };
   });
 
@@ -123,7 +113,7 @@ export function PersonRoles({ id, name, version, own, ask }: RolesProps) {
       {places?.map((place) => (
         <RolesIn
           key={place.compartment}
-          place={rights.manyCompartments ? place.compartment : inApplication}
+          place={rights.manyCompartments ? place.title : inApplication}
           held={place.held}
           offered={!own && may('memberships.grant') && (place.member || may('memberships.add')) ? place.offered : []}
           onGiven={(role) =>
@@ -139,15 +129,16 @@ export function PersonRoles({ id, name, version, own, ask }: RolesProps) {
   );
 }
 
-type RolesInProps = { place: string; held: Named[]; awaited?: Named[]; offered?: Offered[]; onGiven?: (role: Named) => void; onTaken?: ((role: Named) => void) | undefined };
+type RolesInProps = { place: string; held: Named[]; awaited?: Named[]; offered?: Offered[]; onGiven?: (role: Named) => void; onTaken?: ((role: Named) => void) | undefined; untitled?: boolean };
 
-function RolesIn({ place, held, awaited = [], offered = [], onGiven, onTaken }: RolesInProps) {
+/** The roles held in one place, given and taken back there. */
+export function RolesIn({ place, held, awaited = [], offered = [], onGiven, onTaken, untitled }: RolesInProps) {
   const styles = useStyles();
   const texts = useTexts();
   const line = (role: Named, more?: ReactNode) => <li key={role.name} className={styles.role}>{more}</li>;
   return (
     <div className={styles.place}>
-      <Text className={styles.label}>{place}</Text>
+      {!untitled && <Text className={styles.label}>{place}</Text>}
       {held.length + awaited.length === 0 ? (
         <Text>{texts.noRole}</Text>
       ) : (

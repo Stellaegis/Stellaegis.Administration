@@ -1,4 +1,5 @@
 import type { Api } from './api';
+import { queryOf, type Page, type Wanted } from './page.ts';
 
 /** An account, as `GET identity/users` answers it. */
 export type Account = {
@@ -15,8 +16,6 @@ export type Account = {
   createdAt: string;
 };
 
-export type AccountPage = { items: Account[]; totalCount: number; continuationToken: string | null };
-
 /** A role held on the platform, or in a compartment, by its name. */
 export type Operator = { subject: string; roles: string[] };
 export type Membership = { compartment: string; roles: string[] };
@@ -24,21 +23,7 @@ export type Membership = { compartment: string; roles: string[] };
 /** What an application holds on behalf of a person, as `GET issuer/subjects/{subject}/sessions` answers it. */
 export type SignedIn = { authorizationId: string; clientName: string; createdAt: string };
 
-export const PAGE_SIZE = 50;
-
-/** What a search takes (AccountSearchService). */
-export const SEARCH_LENGTH = 200;
-
-export function listAccounts(api: Api, { search, after }: { search: string; after: string }, signal: AbortSignal): Promise<AccountPage> {
-  const query = new URLSearchParams({ take: String(PAGE_SIZE) });
-  if (search) {
-    query.set('search', search);
-  }
-  if (after) {
-    query.set('continuationToken', after);
-  }
-  return api.get<AccountPage>(`/identity/users?${query}`, signal);
-}
+export const listAccounts = (api: Api, wanted: Wanted, signal: AbortSignal) => api.get<Page<Account>>(`/identity/users?${queryOf(wanted)}`, signal);
 
 export const readAccount = (api: Api, id: string, signal: AbortSignal) => api.get<Account>(`/identity/users/${encodeURIComponent(id)}`, signal);
 

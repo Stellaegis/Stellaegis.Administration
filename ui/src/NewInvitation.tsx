@@ -19,8 +19,9 @@ import {
 } from '@fluentui/react-components';
 import { useState } from 'react';
 import { useAdministration } from './administration';
-import { inviteOperator, type Delivery } from './invitation';
+import type { Delivery } from './invitation';
 import { refusalIn } from './refusal';
+import type { Offered } from './roleNames';
 import { Said } from './Said';
 import { useTexts } from './texts';
 import { useAction } from './useAction';
@@ -33,25 +34,34 @@ const useStyles = makeStyles({
   delivery: { minHeight: '40px', alignItems: 'center' },
 });
 
-/** The roles that may be given, by application; `name` is absent when there is one application only. */
-export type OfferedRoles = { name?: string; roles: { name: string; title: string }[] };
+/** What was filled in. */
+export type Asked = { email: string; roles: string[]; delivery: Delivery; designatesOwner: boolean };
 
-type NewInvitationProps = { offered: OfferedRoles[]; onAsked: (email: string) => void; onClose: () => void };
+type NewInvitationProps = {
+  title: string;
+  body: string;
+  deliveryHints: Record<Delivery, string>;
+  offered: Offered[];
+  /** Whether an invitation without a role is refused. */
+  rolesRequired: boolean;
+  /** Whether the person may become the owner of what they are invited to. */
+  mayOwn?: boolean;
+  ask: (asked: Asked) => Promise<void>;
+  onClose: () => void;
+};
 
-/** Somebody invited to administer: an address and the roles they will hold, for somebody else to agree to. */
-export function NewInvitation({ offered, onAsked, onClose }: NewInvitationProps) {
+/** Somebody invited: an address, and the roles they will hold. */
+export function NewInvitation({ title, body, deliveryHints, offered, rolesRequired, mayOwn = false, ask, onClose }: NewInvitationProps) {
   const styles = useStyles();
   const texts = useTexts();
-  const { api, handDelivery } = useAdministration();
+  const { handDelivery } = useAdministration();
   const rolesLabel = useId('roles');
   const [email, setEmail] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
   const [delivery, setDelivery] = useState<Delivery>('email');
-  const { run, running, error } = useAction(async () => {
-    await inviteOperator(api, { email: email.trim(), roles: chosen, delivery });
-    onAsked(email.trim());
-  });
-  const complete = chosen.length > 0 && /^[^\s@]+@[^\s@]+$/.test(email.trim());
+  const [designatesOwner, setDesignatesOwner] = useState(false);
+  const { run, running, error } = useAction(() => ask({ email: email.trim(), roles: chosen, delivery, designatesOwner }));
+  const complete = (chosen.length > 0 || !rolesRequired) && /^[^\s@]+@[^\s@]+$/.test(email.trim());
 
   return (
     <Dialog open onOpenChange={(_, { open }) => { if (!open && !running) onClose(); }}>
@@ -67,14 +77,17 @@ export function NewInvitation({ offered, onAsked, onClose }: NewInvitationProps)
           }}
         >
           <DialogBody>
-            <DialogTitle>{texts.inviteTitle}</DialogTitle>
+            <DialogTitle>{title}</DialogTitle>
             <DialogContent className={styles.fields}>
-              {texts.inviteBody}
+              {body}
               <Field label={texts.email} required>
                 <Input size="large" type="email" value={email} maxLength={320} readOnly={running} onChange={(_, { value }) => setEmail(value)} />
               </Field>
-              <div role="group" aria-labelledby={rolesLabel} className={styles.roles}>
-                <Label id={rolesLabel} required>{texts.roles}</Label>
+              {mayOwn && (
+                <Checkbox className={styles.choice} size="large" label={texts.becomesOwner} checked={designatesOwner} disabled={running} onChange={(_, { checked }) => setDesignatesOwner(checked === true)} />
+              )}
+              {offered.length > 0 && <div role="group" aria-labelledby={rolesLabel} className={styles.roles}>
+                <Label id={rolesLabel} required={rolesRequired}>{texts.roles}</Label>
                 {offered.map(({ name: application, roles }) => (
                   <div key={application ?? ''} role={application && 'group'} aria-label={application} className={styles.roles}>
                     {application && <Text className={styles.application}>{application}</Text>}
@@ -91,9 +104,9 @@ export function NewInvitation({ offered, onAsked, onClose }: NewInvitationProps)
                     ))}
                   </div>
                 ))}
-              </div>
+              </div>}
               {handDelivery && (
-                <Field label={texts.delivery} hint={texts.deliveryHints[delivery]}>
+                <Field label={texts.delivery} hint={deliveryHints[delivery]}>
                   <RadioGroup value={delivery} disabled={running} onChange={(_, { value }) => setDelivery(value as Delivery)}>
                     <Radio className={styles.delivery} value="email" label={texts.deliveries.email} />
                     <Radio className={styles.delivery} value="hand" label={texts.deliveries.hand} />
