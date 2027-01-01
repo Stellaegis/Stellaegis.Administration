@@ -35,8 +35,9 @@ changes nothing. The screens are at `https://localhost:7141/admin`. The mails ar
 The shared space requires a second factor: at the first sign-in, the screens send to the account page that enables it,
 with an authenticator application.
 
-A role given on the platform waits for a second administrator. While there is only one, their request is validated on the
-server, under the installer's connection, which stands for the second person:
+A role given on the platform waits for a second administrator. While there is only one, they validate their own request in
+"Pending requests", after signing in again with the second factor. Any request can also be validated on the server, under
+the installer's connection, which stands for the second person:
 
 ```powershell
 dotnet run -- validate                          # what waits

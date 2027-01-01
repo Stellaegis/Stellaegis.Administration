@@ -75,10 +75,14 @@ export class Session {
     }
   }
 
-  /** Leaves for the issuer, to come back to this address; `again` asks for the login even though a session is open. */
-  async signIn({ again = false } = {}): Promise<never> {
+  /**
+   * Leaves for the issuer, to come back to this address, or to `to`, a screen of the application; `again` asks for the login
+   * even though a session is open.
+   */
+  async signIn({ again = false, to }: { again?: boolean; to?: string } = {}): Promise<never> {
     const { pathname, search, hash } = window.location;
-    await this.manager.signinRedirect({ state: { address: pathname + search + hash, again } satisfies Way, ...(again && { prompt: 'login' }) });
+    const address = to === undefined ? pathname + search + hash : this.basePath + to;
+    await this.manager.signinRedirect({ state: { address, again } satisfies Way, ...(again && { prompt: 'login' }) });
     return new Promise<never>(() => {});
   }
 

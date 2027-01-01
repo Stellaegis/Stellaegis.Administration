@@ -13,6 +13,8 @@ export type Administration = {
   invitationUrl: string;
   /** Whether an invitation may be handed over rather than sent. */
   handDelivery: boolean;
+  /** Leaves for the login page, asked again though the session is open, to come back to this screen: `/requests`. */
+  signInAgain: (to: string) => Promise<never>;
   /** The issuer no longer renews the session: says so over the screen, which stays. */
   sessionEnded: () => void;
   /** A route refused what the menu offered: the rights are read again. */

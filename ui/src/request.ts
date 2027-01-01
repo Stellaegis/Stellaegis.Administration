@@ -18,6 +18,8 @@ export type Request = {
   definition: RoleDefinition | null;
   /** Who would be invited to administer the platform. */
   invitation: { email: string; roles: string[]; delivery: 'email' | 'hand' } | null;
+  /** Whether its author, reading it, validates it themselves once signed in again: nobody else can. A registry before 8.3 does not say. */
+  mayValidateAlone?: boolean | null;
 };
 
 /** Whether the screen can say all of what a request would do: nobody agrees to what they cannot read. */

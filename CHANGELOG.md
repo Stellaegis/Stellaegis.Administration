@@ -13,11 +13,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   resumed, closed for good, given an owner or another one.
 - **Their members**: listed and searched the same way, added, invited, removed, their roles given and taken.
 - **The example host** takes several compartments, `Sample:ManyCompartments`.
+- **An administrator alone validates their own request**, when nobody else could: the screen sends them to sign in again, with the
+  second factor, then shows the request once more to confirm. The first administrator brings in the second without the server.
 
 ### Changed
 
 - The record of a person and the requests name a compartment by its title, no longer by its code.
-- It needs Stellaegis.Registry 8.2.0 and Stellaegis.Access 7.1.0.
+- It needs Stellaegis.Registry 8.3.0 and Stellaegis.Access 7.1.0.
 - **The example host** suspends a compartment without removing its rights, hands the rights of several persons to Access at
   once, in its process or over HTTP, and copies into the registry a name or an address changed in Identity.
 
