@@ -106,7 +106,7 @@ The menu names the screens the person may open, and no other; the address of ano
 - **Roles are offered by application** when several have some. A role goes by its title; two that share one, the clerk of
   invoicing and that of payroll, are told apart by the name of their application, which `catalog.read` gives, and its code otherwise.
 
-The screens need the routes of Stellaegis.Identity 9.4.0, Stellaegis.Issuer 5.8.0 and Stellaegis.Registry 8.2.0, and
+The screens need the routes of Stellaegis.Identity 9.4.0, Stellaegis.Issuer 5.8.0 and Stellaegis.Registry 8.3.0, and
 Stellaegis.Access 7.1.0.
 
 ### What is done to a compartment

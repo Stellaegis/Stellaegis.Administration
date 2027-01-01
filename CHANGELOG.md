@@ -5,7 +5,9 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [6.1.0] — 2027-01-01
+
+A fifth screen, the compartments and their members; and an administrator alone brings in the second one from the screens.
 
 ### Added
 
@@ -22,6 +24,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - It needs Stellaegis.Registry 8.3.0 and Stellaegis.Access 7.1.0.
 - **The example host** suspends a compartment without removing its rights, hands the rights of several persons to Access at
   once, in its process or over HTTP, and copies into the registry a name or an address changed in Identity.
+
+### Updating from 6.0.0
+
+1. Take Stellaegis.Registry 8.3.0 and Stellaegis.Access 7.1.0 with it, then run the installation again, the hosts stopped: both
+   add to their schemas.
+2. Copy into the registry the names and the addresses changed in Identity, as the bus of the example does: the search of the
+   compartments and of their members reads them there.
+3. To suspend a compartment without removing its rights, the sink of the host implements `ISuspendingRightsSink`, as the one of the
+   example does.
 
 ## [6.0.0] — 2026-12-30
 
