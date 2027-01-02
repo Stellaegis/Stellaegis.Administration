@@ -244,6 +244,11 @@ TypeScript stays on 6.0 until `typescript-eslint` accepts 7.
 `samples/` holds a host that composes the whole base with the screens, in one process or in five, on PostgreSQL or on SQL
 Server: [samples/README.md](https://github.com/Stellaegis/Stellaegis.Administration/blob/main/samples/README.md).
 
+## Security
+
+Report a vulnerability in private, as [the security policy](https://github.com/Stellaegis/Stellaegis.Administration/security/policy) says,
+and not in a public issue.
+
 ## License
 
 [MIT](LICENSE). The package contains third-party code: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

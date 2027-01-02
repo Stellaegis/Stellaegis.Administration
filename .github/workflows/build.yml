@@ -1,0 +1,54 @@
+name: Build and test
+
+# Every commit pushed to main, every pull request, and every publication, which calls this workflow (publish.yml): the same
+# proof each time. What runs here, everything npm installs among it, never obtains the right to publish.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      # The build of Stellaegis.Administration compiles the React application of ui/.
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Build
+        run: dotnet build Stellaegis.Administration.slnx -c Release
+
+      # Quality gate: the tests must pass before anything is published. A skipped test fails the run:
+      # a version never ships with a proof missing.
+      - name: Test
+        run: dotnet test --solution Stellaegis.Administration.slnx -c Release --no-build --fail-skips on
+
+      - name: Check and test the screens
+        working-directory: ui
+        run: |
+          npm run lint
+          npm test
+
+      - name: Pack
+        run: dotnet pack Stellaegis.Administration.slnx -c Release --no-build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: artifacts/packages/
+          if-no-files-found: error
+          retention-days: 7

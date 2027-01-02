@@ -15,25 +15,13 @@ permissions:
   contents: read
 
 jobs:
-  # Everything npm installs runs here, in a job that cannot obtain a key: only the next one may ask for the token.
-  build:
+  # The tag and the packages must carry the same version.
+  version:
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v7
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-
-      # The build of Stellaegis.Administration compiles the React application of ui/.
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-
-      # The tag and the packages must carry the same version.
       - name: Check the tag against the version
         run: |
           version=$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' Directory.Build.props)
@@ -42,28 +30,10 @@ jobs:
             exit 1
           fi
 
-      - name: Build
-        run: dotnet build Stellaegis.Administration.slnx -c Release
-
-      # Quality gate: the tests must pass before anything is pushed. A skipped test fails the run:
-      # a version never ships with a proof missing.
-      - name: Test
-        run: dotnet test --solution Stellaegis.Administration.slnx -c Release --no-build --fail-skips on
-
-      - name: Check and test the screens
-        working-directory: ui
-        run: |
-          npm run lint
-          npm test
-
-      - name: Pack
-        run: dotnet pack Stellaegis.Administration.slnx -c Release --no-build
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: packages
-          path: artifacts/packages/
-          if-no-files-found: error
+  # The dependencies and the tests run there, in a job that cannot obtain a key: only the next one may ask for the token.
+  build:
+    needs: version
+    uses: ./.github/workflows/build.yml
 
   publish:
     needs: build
