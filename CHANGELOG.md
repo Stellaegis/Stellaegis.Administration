@@ -5,11 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [6.1.1] — 2027-01-02
+
+The mails are those of the accounts of Identity 10.
 
 ### Changed
 
-- **`Stellaegis.Identity` 10.0.0**, which every host takes: what a stolen password could go past is closed there.
+- **`Stellaegis.Administration.Mails` on `Stellaegis.Identity` 10.0.0 and `Stellaegis.Registry` 8.3.1**, which every host takes: what
+  a stolen password could go past is closed there.
+- **The example host on `Stellaegis.Issuer` 5.8.1.** ⚠ Every host takes it: the client of the screens and the audience of the
+  administration routes are both named `administration`, so that an identity token passed there for an access token.
+
+### Updating from 6.1.0
+
+Nothing changes in the code of a host, nor in the schema. The screens are unchanged.
 
 ## [6.1.0] — 2027-01-01
 
