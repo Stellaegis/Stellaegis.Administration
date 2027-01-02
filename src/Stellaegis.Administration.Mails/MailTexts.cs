@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Stellaegis.Administration.Mails;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace Stellaegis.Administration.Mails;
 /// </summary>
 internal sealed record Mail(string Subject, IReadOnlyList<string> Paragraphs, string? Code = null, (string Label, Uri Address)? Link = null);
 
-/// <summary>The words of the nine mails, in one language.</summary>
+/// <summary>The words of the mails, in one language.</summary>
 internal abstract class MailTexts
 {
     private static readonly MailTexts French = new FrenchTexts();
@@ -59,6 +61,17 @@ internal abstract class MailTexts
     /// <param name="link">The link that accepts it.</param>
     /// <param name="lifetime">How long the link works.</param>
     public abstract Mail OperatorInvitation(string application, Uri link, TimeSpan lifetime);
+
+    /// <summary>The mail server changed or removed, told to an administrator through the former one.</summary>
+    /// <param name="application">The name of the application.</param>
+    /// <param name="author">Who changed it: a name and an address, or the actor when it is no person.</param>
+    /// <param name="at">When.</param>
+    /// <param name="former">The server being left.</param>
+    /// <param name="current">The server in place, or <see langword="null"/> when none is.</param>
+    public abstract Mail RelayChanged(string application, string author, DateTimeOffset at, string former, string? current);
+
+    /// <summary>A moment in universal time, which reads the same for administrators of several places.</summary>
+    protected static string Moment(DateTimeOffset at, string culture, string format) => at.UtcDateTime.ToString(format, CultureInfo.GetCultureInfo(culture));
 
     /// <summary>A duration in the largest unit that says it whole, never shorter than it is: 90 minutes, 2 hours, 7 days.</summary>
     protected static string Duration(TimeSpan duration, (string One, string Many) minutes, (string One, string Many) hours, (string One, string Many) days)
@@ -135,6 +148,15 @@ internal abstract class MailTexts
              $"Le lien est valable {For(lifetime)}. Si cette adresse n’a pas encore de compte, il permet de le créer.",
              "Si cette invitation est inattendue, ignorer ce message."], Link: ("Accepter l’invitation", link));
 
+        public override Mail RelayChanged(string application, string author, DateTimeOffset at, string former, string? current) => new(
+            current is null ? $"{application} : serveur d’envoi des mails retiré" : $"{application} : serveur d’envoi des mails modifié",
+            [$"Changement fait par {author}, le {Moment(at, "fr", "d MMMM yyyy 'à' HH:mm")} (UTC).",
+             current is null ? $"Les mails partaient par {former}. Plus aucun ne part, jusqu’à un nouveau réglage."
+                 : current == former ? $"Les mails partent toujours par {former}, avec d’autres réglages."
+                 : $"Les mails partaient par {former}. Ils partent maintenant par {current}.",
+             "Si ce changement est voulu, il n’y a rien à faire.",
+             "Sinon, rétablir le serveur depuis l’administration et bloquer le compte qui l’a modifié. Les mails envoyés depuis ont pu être lus, liens de mot de passe compris."]);
+
         private static string For(TimeSpan duration) => Duration(duration, ("minute", "minutes"), ("heure", "heures"), ("jour", "jours"));
     }
 
@@ -204,6 +226,15 @@ internal abstract class MailTexts
             [$"This address is invited to administer {application}.",
              $"The link works for {For(lifetime)}. If this address has no account yet, it lets you create one.",
              "If you did not expect this invitation, ignore this message."], Link: ("Accept the invitation", link));
+
+        public override Mail RelayChanged(string application, string author, DateTimeOffset at, string former, string? current) => new(
+            current is null ? $"{application}: mail server removed" : $"{application}: mail server changed",
+            [$"Changed by {author}, on {Moment(at, "en-GB", "d MMMM yyyy 'at' HH:mm")} (UTC).",
+             current is null ? $"E-mails were sent through {former}. None is sent any more, until a server is set up again."
+                 : current == former ? $"E-mails are still sent through {former}, with other settings."
+                 : $"E-mails were sent through {former}. They are now sent through {current}.",
+             "If this change is expected, there is nothing to do.",
+             "Otherwise, set the server back from the administration, and block the account that changed it. The e-mails sent since may have been read, password links included."]);
 
         private static string For(TimeSpan duration) => Duration(duration, ("minute", "minutes"), ("hour", "hours"), ("day", "days"));
     }

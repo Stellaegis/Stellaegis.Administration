@@ -5,20 +5,21 @@ using Microsoft.Extensions.Options;
 using Stellaegis.Administration.Mails;
 using Stellaegis.Identity;
 using Stellaegis.Messaging;
+using Stellaegis.Messaging.Configuration;
 using Stellaegis.Primitives;
 using Stellaegis.Primitives.Hosting;
 using Stellaegis.Registry;
 
 namespace Stellaegis.Administration.Tests;
 
-/// <summary>The nine mails, from the ports of the accounts and of the invitations to what the relay is given.</summary>
+/// <summary>The mails, from the ports of the accounts and of the invitations to what the relay is given.</summary>
 public sealed class MailsTests
 {
     private static readonly Uri Link = new("https://identity.example.test/page?token=a%2Bb&x=1");
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static (ServiceProvider Services, Outgoing Sent) Build(string application = "Acme", ApplicationFrame? frame = null, string? pages = "https://identity.example.test/")
+    private static (ServiceProvider Services, Outgoing Sent) Build(string application = "Acme", ApplicationFrame? frame = null, string? pages = "https://identity.example.test/", bool registry = false)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(
         [
@@ -33,6 +34,8 @@ public sealed class MailsTests
         services.AddStellaegisFrame(frame ?? ApplicationFrame.SingleCompartment("acme").WithSharedSpace());
         services.AddStellaegisAdministrationMails(configuration);   // before the in-memory mailer of the accounts, which gives way
         services.AddStellaegisIdentityInMemory(configuration);
+        if (registry)
+            services.AddStellaegisRegistryInMemory();
         services.AddScoped<IEmailSender>(_ => sent);
         return (services.BuildServiceProvider(validateScopes: true), sent);
     }
@@ -123,6 +126,57 @@ public sealed class MailsTests
         Assert.Contains("Acme <SA>", several.Mails[8].Message.TextBody);
         Assert.Contains("Acme &lt;SA&gt;", several.Mails[8].Message.HtmlBody);
         Assert.DoesNotContain("<SA>", several.Mails[8].Message.HtmlBody);
+    }
+
+    private static readonly Actor Installer = Actor.Job("install");
+
+    private static RelayChange Change(Actor by, string? current) => new(Space.Shared, by, new DateTimeOffset(2027, 1, 2, 10, 20, 0, TimeSpan.FromHours(1)),
+        Relay("former.example.test"), current is null ? null : Relay(current));
+
+    private static MessagingConfig Relay(string host) => new() { Transports = new Dictionary<string, TransportConfig> { ["default"] = new() { Host = host } } };
+
+    /// <summary>Somebody of the directory, with the account that says their language, and the platform roles given.</summary>
+    private static async Task<Actor> PersonAsync(IServiceProvider services, string name, string? locale, params string[] roles)
+    {
+        var (id, email) = (Guid.NewGuid(), $"{name.ToLowerInvariant()}@example.test");
+        await services.GetRequiredService<IAuthUserStore>().CreateAsync(new AuthUser { UserUniqueId = id, Email = email, DisplayName = name, Locale = locale, CreatedBy = Installer, ModifiedBy = Installer }, Ct);
+        Assert.True((await services.GetRequiredService<IUserDirectory>().RecordAsync(id.ToString("N"), email, name, Installer, Ct)).IsSuccess);
+        foreach (var role in roles)
+            Assert.True((await services.GetRequiredService<IOperators>().AssignAsync(id.ToString("N"), role, Installer, Ct)).IsSuccess);
+        return Actor.Parse(id.ToString("N"));
+    }
+
+    [Fact]
+    public async Task A_change_of_relay_is_written_to_whoever_may_change_it()
+    {
+        var (services, _) = Build(registry: true);
+        await using var provider = services;
+        await using var scope = services.CreateAsyncScope();
+        var modules = new[] { ModuleDeclaration.Compartmented<MessagingModule>().AcceptingSharedSpace().WithOperations(MessagingOperations.Read, MessagingOperations.Write) };
+        Assert.True((await scope.ServiceProvider.GetRequiredService<IApplications>().InstallAsync(BaseApplication.Manifest("1.0.0", modules), Installer, cancellationToken: Ct)).IsSuccess);
+        var ann = await PersonAsync(scope.ServiceProvider, "Ann", "fr-FR", PlatformRoles.SuperAdmin);
+        await PersonAsync(scope.ServiceProvider, "Bob", "en-GB", PlatformRoles.SuperAdmin);
+        await PersonAsync(scope.ServiceProvider, "Carol", null, PlatformRoles.Support);   // administers, and does not hold messaging.write
+        var gone = await PersonAsync(scope.ServiceProvider, "Dave", null, PlatformRoles.SuperAdmin);
+        Assert.True((await scope.ServiceProvider.GetRequiredService<IUserDirectory>().DeactivateAsync(gone.Value, Installer, Ct)).IsSuccess);
+        await PersonAsync(scope.ServiceProvider, "Erin", null);
+
+        var notice = services.GetRequiredService<IRelayChangeNotice>();
+        var changed = await notice.WriteAsync(Change(ann, "attacker.example.test"), Ct);
+
+        Assert.Equal(["ann@example.test", "bob@example.test"], changed.Select(mail => Assert.Single(mail.To).Address).Order());   // Ann too: it may not be her
+        var french = changed.Single(mail => mail.To[0].Address == "ann@example.test");
+        var english = changed.Single(mail => mail.To[0].Address == "bob@example.test");
+        Assert.Contains("modifié", french.Subject);
+        Assert.Contains("Ann (ann@example.test), le 2 janvier 2027 à 09:20 (UTC)", french.TextBody);
+        Assert.Contains("Changed by Ann (ann@example.test), on 2 January 2027 at 09:20 (UTC)", english.TextBody);
+        Assert.Contains("through former.example.test. They are now sent through attacker.example.test", english.TextBody);
+
+        var removed = await notice.WriteAsync(Change(Actor.Job("cleanup"), null), Ct);
+        Assert.All(removed, mail => Assert.Contains("job:cleanup", mail.TextBody));
+        Assert.Contains(removed, mail => mail.Subject == "Acme: mail server removed");
+        var same = await notice.WriteAsync(Change(ann, "former.example.test"), Ct);
+        Assert.Contains(same, mail => mail.TextBody!.Contains("still sent through former.example.test"));
     }
 
     [Fact]

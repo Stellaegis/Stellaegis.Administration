@@ -40,6 +40,8 @@ export class Session {
       scope: `openid profile email ${host.scope}`,
       redirect_uri: `${application}/callback`,
       silent_redirect_uri: `${application}/silent-callback`,
+      // The same page: a client declared for the screens already comes back to it.
+      popup_redirect_uri: `${application}/silent-callback`,
       post_logout_redirect_uri: application,
       // The back button skips the way through the issuer.
       redirectMethod: 'replace',
@@ -84,6 +86,20 @@ export class Session {
     const address = to === undefined ? pathname + search + hash : this.basePath + to;
     await this.manager.signinRedirect({ state: { address, again } satisfies Way, ...(again && { prompt: 'login' }) });
     return new Promise<never>(() => {});
+  }
+
+  /**
+   * Asks for the login again in a window beside this page, which stays with what was typed. Called from a click: a browser
+   * opens no window otherwise. Fails when the window is refused, or closed before the end.
+   */
+  async signInBeside(): Promise<void> {
+    const before = await this.manager.getUser();
+    const user = await this.manager.signinPopup({ prompt: 'login', popupAbortOnClose: true });
+    if (user.profile.sub !== before?.profile.sub) {
+      // Somebody else: this page shows what the former person may see, and does not act for the new one.
+      await this.manager.removeUser();
+      throw new SessionEnded('Another person signed in.');
+    }
   }
 
   async signOut(): Promise<void> {

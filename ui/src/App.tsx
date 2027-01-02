@@ -44,7 +44,7 @@ export function App({ host, session, api, user }: { host: Host; session: Session
   }, [readRights]);
 
   const administration = useMemo<Administration | null>(
-    () => rights && { api, rights, subject: subjectOf(user.profile.sub), email: user.profile.email, invitationUrl: session.invitationUrl, handDelivery: host.handDelivery, signInAgain: (to) => session.signIn({ again: true, to }), sessionEnded: () => setEnded(true), rightsChanged: () => void readRights() },
+    () => rights && { api, rights, subject: subjectOf(user.profile.sub), email: user.profile.email, invitationUrl: session.invitationUrl, handDelivery: host.handDelivery, signInAgain: (to) => session.signIn({ again: true, to }), signInBeside: () => session.signInBeside(), sessionEnded: () => setEnded(true), rightsChanged: () => void readRights() },
     [api, rights, user, session, host, readRights],
   );
 

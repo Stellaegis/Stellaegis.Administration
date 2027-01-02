@@ -24,6 +24,8 @@ import {
 } from '@fluentui/react-components';
 import { useRef, useState } from 'react';
 import { useAdministration } from './administration';
+import { ApiError } from './api';
+import { Confirm, type Question } from './Confirm';
 import { Notice } from './Notice';
 import {
   configOf,
@@ -50,6 +52,7 @@ import { refusalIn } from './refusal';
 import { Said } from './Said';
 import { useTexts } from './texts';
 import { useAction } from './useAction';
+import { SessionEnded } from './session';
 import { useLoad } from './useLoad';
 
 const useStyles = makeStyles({
@@ -104,7 +107,7 @@ type SettingsProps = { relay: Relay; waiting: boolean; saved: boolean; onChanged
 function Settings({ relay, waiting, saved, onChanged }: SettingsProps) {
   const styles = useStyles();
   const texts = useTexts();
-  const { api, rights } = useAdministration();
+  const { api, rights, signInBeside } = useAdministration();
   const stored = relay.config;
   const mayWrite = rights.allowed.includes('messaging.write');
   const editable = relay.editable && mayWrite;
@@ -116,14 +119,36 @@ function Settings({ relay, waiting, saved, onChanged }: SettingsProps) {
   const changed = !sameForm(form, initial);
   const faults = faultsOf(form, stored);
 
-  const save = useAction(async () => {
-    await saveRelay(api, configOf(form, stored));
-    onChanged();
-  });
-  const remove = useAction(async () => {
-    await removeRelay(api);
-    onChanged();
-  });
+  const [question, setQuestion] = useState<Question | null>(null);
+
+  // The routes ask for a recent sign-in. It is done in a window beside, the form staying as it is, then the change goes on by
+  // itself; a second refusal is said in the dialog rather than sending the person round.
+  const change = async (send: () => Promise<unknown>) => {
+    try {
+      await send();
+      onChanged();
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.code !== 'Messaging.SignInRequired') {
+        throw error;
+      }
+      setQuestion({
+        title: texts.signInFirstTitle,
+        body: texts.signInFirstBody,
+        action: texts.signInAgain,
+        act: async () => {
+          await signInBeside().catch((failure) => {
+            throw failure instanceof SessionEnded ? failure : new Error(texts.signInNotDone, { cause: failure });
+          });
+          await send().catch((refused) => {
+            throw refused instanceof SessionEnded ? refused : new Error(refusalIn(refused, texts.relayRefusals), { cause: refused });
+          });
+          onChanged();
+        },
+      });
+    }
+  };
+  const save = useAction(() => change(() => saveRelay(api, configOf(form, stored))));
+  const remove = useAction(() => change(() => removeRelay(api)));
   const busy = save.running || remove.running || waiting;
 
   const submit = () => {
@@ -167,6 +192,8 @@ function Settings({ relay, waiting, saved, onChanged }: SettingsProps) {
           </div>
         )}
       </form>
+
+      {question && <Confirm question={question} onClose={() => setQuestion(null)} />}
 
       {stored && mayWrite && <Trial blocked={changed || busy} />}
 

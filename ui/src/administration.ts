@@ -15,6 +15,8 @@ export type Administration = {
   handDelivery: boolean;
   /** Leaves for the login page, asked again though the session is open, to come back to this screen: `/requests`. */
   signInAgain: (to: string) => Promise<never>;
+  /** Asks for the login again in a window beside, and keeps this screen with what was typed. From a click. */
+  signInBeside: () => Promise<void>;
   /** The issuer no longer renews the session: says so over the screen, which stays. */
   sessionEnded: () => void;
   /** A route refused what the menu offered: the rights are read again. */

@@ -5,6 +5,30 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+The relay is changed after a recent sign-in, and the administrators are told of it.
+
+### Security
+
+- **Changing or removing the relay asks for a recent sign-in**, which the routes of Stellaegis.Messaging 6.0.0 require. The screen
+  asks for it in another window, keeps what was typed, and saves once the person is back. Should somebody else sign in there,
+  nothing is saved and the session of the screen ends.
+- **`Stellaegis.Administration.Mails` tells the administrators of a change of relay**, through the former one: every active
+  operator whose role holds `messaging.write`, its author included. The mail says who, when, and from which server to which.
+
+### Changed
+
+- **It needs Stellaegis.Messaging 6.0.0.** Without a relay, the text of a mail is no longer in the log outside the
+  `Development` environment; the screen says that no message is sent.
+
+### Updating from 6.1.1
+
+- Take Stellaegis.Messaging 6.0.0 in every host that maps its routes, with this version: the former screens do not ask for the
+  sign-in, and could not change the relay any more.
+- Nothing to declare at the issuer: the window comes back to `{prefix}/silent-callback`, which the client has already.
+- A host that answers `IRelayChangeNotice` itself registers it before `AddStellaegisAdministrationMails`.
+
 ## [6.1.1] — 2027-01-02
 
 The mails are those of the accounts of Identity 10.

@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Stellaegis.Administration.Mails</RootNamespace>
     <PackageId>Stellaegis.Administration.Mails</PackageId>
-    <Description>The mails of an application built on the Stellaegis base, in French and in English: the eight of its accounts and the invitation, sent through Stellaegis.Messaging by the relay of the platform.</Description>
+    <Description>The mails of an application built on the Stellaegis base, in French and in English: those of its accounts, the invitations and the notice of a change of relay, sent through Stellaegis.Messaging by the relay of the platform.</Description>
     <PackageTags>stellaegis;accounts;invitation;email;messaging</PackageTags>
   </PropertyGroup>
 

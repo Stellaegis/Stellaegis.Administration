@@ -143,16 +143,20 @@ A password or a certificate is written and never read: the screen only knows tha
 the server, the port or the encryption changes, so that it is not sent to a server it was not given for. The screen needs
 `MapMessagingAdminEndpoints` of Stellaegis.Messaging.AspNetCore, on the host of the routes.
 
+Whoever changes the relay reads the mail it carries, password links included. Changing or removing it therefore takes a
+sign-in less than five minutes old, with the second factor where the platform requires one. The screen asks for it in
+another window and keeps what was typed, then saves. The administrators are told through the former relay, by the mails below.
+
 The address holds what is shown — the search, the page, the record that is open —: a link sent to somebody with the same
 rights opens the same screen. The search, the order and the pages are those of the routes: nothing is filtered in the
 browser, which never holds more than one page.
 
 ## The mails
 
-`Stellaegis.Administration.Mails` answers the two ports the modules leave to the host, `IIdentityMailer` and
-`IInvitationSender`: a code to check an address or to sign in, the links that activate an account, choose a new password,
+`Stellaegis.Administration.Mails` answers the ports the modules leave to the host, `IIdentityMailer`,
+`IInvitationSender` and `IRelayChangeNotice`: a code to check an address or to sign in, the links that activate an account, choose a new password,
 approve or undo a change of address, the notices of an address already registered and of an account locked, the invitation
-to the application and that of an operator, to administer it. Each is in French and in English, as text and as HTML.
+to the application and that of an operator, to administer it, the notice of a relay changed or removed. Each is in French and in English, as text and as HTML.
 
 ```csharp
 builder.Services.AddStellaegisEmail(builder.Configuration);
@@ -169,8 +173,11 @@ builder.Services.AddStellaegisAdministrationMails(builder.Configuration);   // S
 | `DefaultCulture` | `en` | The language, when neither the account nor the request says one of the two |
 
 - **The relay is that of the platform**: the frame of the host declares a shared space, and the mails are sent under it.
-- **Without a relay, the mails go to the log**, their links and codes included.
-- **Other words**: a port the host registers itself before the call is kept, one by one or both.
+- **Without a relay, no mail is sent**: the log has the recipient and the subject of each, and its text, links and codes
+  included, in the `Development` environment alone.
+- **A change of relay** is told to every active operator whose role holds `messaging.write`, its author included, since it may
+  not be them. The process that serves the routes of the relay has to register the registry.
+- **Other words**: a port the host registers itself before the call is kept, one by one or all.
 - **An invitation leaves when it is validated**, by the process where it is: a command that validates acts and ends there
   sends its mail before it ends, as `SentAtOnce` of the example host does, since no worker of the outbox runs in it.
 - **Several processes**: the one that serves the issuer sends mails too. It hears of a relay changed through the bus, by
