@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **`Stellaegis.Identity` 10.0.0**, which every host takes: what a stolen password could go past is closed there.
+
 ## [6.1.0] — 2027-01-01
 
 A fifth screen, the compartments and their members; and an administrator alone brings in the second one from the screens.
